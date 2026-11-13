@@ -1,0 +1,461 @@
+import { delay, http, HttpResponse } from "msw";
+import { Cron } from "croner";
+import type {
+  AgentConfigInput,
+  AgentDetail,
+  AgentStatus,
+  CreateAgentInput,
+  TriggerType,
+  UpdateAgentInput,
+} from "@/features/agents/api/types";
+import {
+  activateMockAgentConfig,
+  createMockAgent,
+  createMockAgentConfig,
+  deleteMockAgent,
+  getMockAgent,
+  listMockAgentConfigs,
+  listMockAgents,
+  resetMockStore,
+  updateMockAgent,
+  type MockAgent,
+} from "./seed";
+
+const MAX_SETTINGS_BYTES = 16 * 1024;
+const isTest = import.meta.env.MODE === "test";
+
+async function simulateLatency() {
+  if (isTest) return;
+  await delay(160 + Math.random() * 240);
+}
+
+function present(agent: MockAgent): AgentDetail {
+  return {
+    id: agent.id,
+    name: agent.name,
+    description: agent.description,
+    instructions: agent.instructions,
+    status: agent.status,
+    activeConfig: agent.activeConfig,
+    createdAt: agent.createdAt,
+    updatedAt: agent.updatedAt,
+  };
+}
+
+function badRequest(messages: string[]) {
+  return HttpResponse.json(
+    { statusCode: 400, message: messages, error: "Bad Request" },
+    { status: 400 },
+  );
+}
+
+function notFound(message = "Agente não encontrado.") {
+  return HttpResponse.json(
+    { statusCode: 404, message: [message], error: "Not Found" },
+    { status: 404 },
+  );
+}
+
+function unknownRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+async function readBody(
+  request: Request,
+): Promise<Record<string, unknown> | null> {
+  try {
+    return unknownRecord(await request.json());
+  } catch {
+    return null;
+  }
+}
+
+function isValidTimezone(value: string) {
+  try {
+    new Intl.DateTimeFormat("pt-BR", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isValidCron(value: string) {
+  const fields = value.trim().split(/\s+/);
+  if (fields.length !== 5 && fields.length !== 6) return false;
+  try {
+    new Cron(value.trim(), { paused: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isNameTaken(name: string, ignoreId?: string) {
+  return listMockAgents({ page: 1, pageSize: 100 }).data.some(
+    (agent) => agent.name === name && agent.id !== ignoreId,
+  );
+}
+
+interface ParsedAgentFields {
+  values: Partial<CreateAgentInput>;
+  errors: string[];
+  nameConflict: boolean;
+}
+
+function conflict(message: string) {
+  return HttpResponse.json(
+    { statusCode: 409, message: [message], error: "Conflict" },
+    { status: 409 },
+  );
+}
+
+function parseAgentFields(
+  body: Record<string, unknown>,
+  options: { partial: boolean; ignoreId?: string },
+): ParsedAgentFields {
+  const errors: string[] = [];
+  const values: Partial<CreateAgentInput> = {};
+  let nameConflict = false;
+
+  const has = (key: string) => Object.prototype.hasOwnProperty.call(body, key);
+
+  if (!options.partial || has("name")) {
+    if (typeof body.name !== "string" || !body.name.trim()) {
+      errors.push("name should not be empty");
+    } else {
+      const name = body.name.trim();
+      if (name.length > 120) {
+        errors.push("name must be shorter than or equal to 120 characters");
+      } else if (isNameTaken(name, options.ignoreId)) {
+        nameConflict = true;
+        errors.push("Já existe um agente com esse nome.");
+      } else {
+        values.name = name;
+      }
+    }
+  }
+
+  if (!options.partial || has("description")) {
+    const description = body.description;
+    if (
+      description === undefined ||
+      description === null ||
+      description === ""
+    ) {
+      values.description = null;
+    } else if (typeof description !== "string") {
+      errors.push("description must be a string or null");
+    } else if (description.length > 2000) {
+      errors.push(
+        "description must be shorter than or equal to 2000 characters",
+      );
+    } else {
+      values.description = description;
+    }
+  }
+
+  if (!options.partial || has("instructions")) {
+    if (typeof body.instructions !== "string" || !body.instructions.trim()) {
+      errors.push("instructions should not be empty");
+    } else if (body.instructions.length > 20_000) {
+      errors.push(
+        "instructions must be shorter than or equal to 20000 characters",
+      );
+    } else {
+      values.instructions = body.instructions;
+    }
+  }
+
+  if (has("status")) {
+    if (body.status !== "ACTIVE" && body.status !== "INACTIVE") {
+      errors.push(
+        "status must be one of the following values: ACTIVE, INACTIVE",
+      );
+    } else {
+      values.status = body.status as AgentStatus;
+    }
+  }
+
+  return { values, errors, nameConflict };
+}
+
+interface ParsedConfig {
+  values?: AgentConfigInput;
+  errors: string[];
+}
+
+function parseConfig(value: unknown): ParsedConfig {
+  const body = unknownRecord(value);
+  if (!body) return { errors: ["config must be an object"] };
+
+  const errors: string[] = [];
+  const triggerType = (body.triggerType ?? "MANUAL") as TriggerType;
+
+  if (triggerType !== "MANUAL" && triggerType !== "CRON") {
+    errors.push(
+      "config.triggerType must be one of the following values: MANUAL, CRON",
+    );
+  }
+
+  const cronExpression =
+    body.cronExpression === undefined || body.cronExpression === null
+      ? null
+      : typeof body.cronExpression === "string"
+        ? body.cronExpression
+        : "";
+
+  if (triggerType === "CRON") {
+    if (!cronExpression || !isValidCron(cronExpression)) {
+      errors.push("config.cronExpression must be a valid cron expression");
+    }
+  } else if (cronExpression) {
+    errors.push(
+      "config.cronExpression must be null when triggerType is MANUAL",
+    );
+  }
+
+  const timezone =
+    typeof body.timezone === "string" && body.timezone.trim()
+      ? body.timezone.trim()
+      : "UTC";
+
+  if (!isValidTimezone(timezone)) {
+    errors.push("config.timezone must be a valid IANA timezone");
+  }
+
+  let model: string | null = null;
+  if (body.model !== undefined && body.model !== null && body.model !== "") {
+    if (typeof body.model !== "string" || body.model.length > 120) {
+      errors.push(
+        "config.model must be shorter than or equal to 120 characters",
+      );
+    } else {
+      model = body.model;
+    }
+  }
+
+  let temperature: number | null = null;
+  if (
+    body.temperature !== undefined &&
+    body.temperature !== null &&
+    body.temperature !== ""
+  ) {
+    if (
+      typeof body.temperature !== "number" ||
+      body.temperature < 0 ||
+      body.temperature > 2
+    ) {
+      errors.push("config.temperature must be between 0 and 2");
+    } else {
+      temperature = body.temperature;
+    }
+  }
+
+  let maxTokens: number | null = null;
+  if (
+    body.maxTokens !== undefined &&
+    body.maxTokens !== null &&
+    body.maxTokens !== ""
+  ) {
+    if (
+      typeof body.maxTokens !== "number" ||
+      !Number.isInteger(body.maxTokens) ||
+      body.maxTokens < 1 ||
+      body.maxTokens > 1_000_000
+    ) {
+      errors.push("config.maxTokens must be an integer between 1 and 1000000");
+    } else {
+      maxTokens = body.maxTokens;
+    }
+  }
+
+  let settings: Record<string, unknown> | null = null;
+  if (body.settings !== undefined && body.settings !== null) {
+    const record = unknownRecord(body.settings);
+    if (!record) {
+      errors.push("config.settings must be a JSON object");
+    } else if (
+      new TextEncoder().encode(JSON.stringify(record)).length >
+      MAX_SETTINGS_BYTES
+    ) {
+      errors.push("config.settings must be at most 16 KB");
+    } else {
+      settings = record;
+    }
+  }
+
+  if (errors.length > 0) return { errors };
+
+  return {
+    values: {
+      triggerType,
+      cronExpression: triggerType === "CRON" ? cronExpression : null,
+      timezone,
+      model,
+      temperature,
+      maxTokens,
+      settings,
+    },
+    errors: [],
+  };
+}
+
+export const handlers = [
+  http.get("*/api/agents", async ({ request }) => {
+    await simulateLatency();
+    const url = new URL(request.url);
+    const status = url.searchParams.get("status");
+    const triggerType = url.searchParams.get("triggerType");
+    const q = url.searchParams.get("q") ?? undefined;
+    const page = Number(url.searchParams.get("page") ?? "1");
+    const pageSize = Number(url.searchParams.get("pageSize") ?? "20");
+
+    return HttpResponse.json(
+      listMockAgents({
+        page: Number.isFinite(page) && page > 0 ? page : 1,
+        pageSize: Number.isFinite(pageSize) && pageSize > 0 ? pageSize : 20,
+        q,
+        status:
+          status === "ACTIVE" || status === "INACTIVE" ? status : undefined,
+        triggerType:
+          triggerType === "MANUAL" || triggerType === "CRON"
+            ? triggerType
+            : undefined,
+      }),
+    );
+  }),
+
+  http.post("*/api/agents", async ({ request }) => {
+    await simulateLatency();
+    const body = await readBody(request);
+
+    if (!body) {
+      return badRequest(["O corpo da requisição deve ser um objeto JSON."]);
+    }
+
+    const { values, errors, nameConflict } = parseAgentFields(body, {
+      partial: false,
+    });
+
+    if (
+      Object.prototype.hasOwnProperty.call(body, "config") &&
+      body.config !== undefined
+    ) {
+      const config = parseConfig(body.config);
+      errors.push(...config.errors);
+      if (config.values) values.config = config.values;
+    }
+
+    if (nameConflict) {
+      return conflict("Já existe um agente com esse nome.");
+    }
+
+    if (errors.length > 0) return badRequest(errors);
+
+    const agent = createMockAgent({
+      name: values.name as string,
+      description: values.description ?? null,
+      instructions: values.instructions as string,
+      status: values.status ?? "ACTIVE",
+      config: values.config,
+    });
+
+    return HttpResponse.json(present(agent), { status: 201 });
+  }),
+
+  http.get("*/api/agents/:id/configs", async ({ request, params }) => {
+    await simulateLatency();
+    const id = String(params.id);
+    const url = new URL(request.url);
+    const page = Number(url.searchParams.get("page") ?? "1");
+    const pageSize = Number(url.searchParams.get("pageSize") ?? "20");
+    const result = listMockAgentConfigs(id, {
+      page: Number.isFinite(page) && page > 0 ? page : 1,
+      pageSize: Number.isFinite(pageSize) && pageSize > 0 ? pageSize : 20,
+    });
+
+    if (!result) return notFound();
+    return HttpResponse.json(result);
+  }),
+
+  http.post("*/api/agents/:id/configs", async ({ request, params }) => {
+    await simulateLatency();
+    const body = await readBody(request);
+
+    if (!body) {
+      return badRequest(["O corpo da requisição deve ser um objeto JSON."]);
+    }
+
+    const config = parseConfig(body);
+    if (config.errors.length > 0) return badRequest(config.errors);
+
+    const created = createMockAgentConfig(
+      String(params.id),
+      config.values as AgentConfigInput,
+    );
+
+    if (!created) return notFound();
+    return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.post(
+    "*/api/agents/:id/configs/:configId/activate",
+    async ({ params }) => {
+      await simulateLatency();
+      const config = activateMockAgentConfig(
+        String(params.id),
+        String(params.configId),
+      );
+
+      if (!config) return notFound("Agente ou configuração não encontrado.");
+      return HttpResponse.json(config);
+    },
+  ),
+
+  http.get("*/api/agents/:id", async ({ params }) => {
+    await simulateLatency();
+    const agent = getMockAgent(String(params.id));
+    if (!agent) return notFound();
+    return HttpResponse.json(present(agent));
+  }),
+
+  http.patch("*/api/agents/:id", async ({ request, params }) => {
+    await simulateLatency();
+    const body = await readBody(request);
+
+    if (!body || Object.keys(body).length === 0) {
+      return badRequest(["Informe ao menos um campo para atualizar."]);
+    }
+
+    const agent = getMockAgent(String(params.id));
+    if (!agent) return notFound();
+
+    const { values, errors, nameConflict } = parseAgentFields(body, {
+      partial: true,
+      ignoreId: agent.id,
+    });
+
+    if (nameConflict) {
+      return conflict("Já existe um agente com esse nome.");
+    }
+
+    if (errors.length > 0) return badRequest(errors);
+
+    const updated = updateMockAgent(agent.id, values as UpdateAgentInput);
+    if (!updated) return notFound();
+    return HttpResponse.json(present(updated));
+  }),
+
+  http.delete("*/api/agents/:id", async ({ params }) => {
+    await simulateLatency();
+    const removed = deleteMockAgent(String(params.id));
+    if (!removed) return notFound();
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post("*/api/mock/reset", async () => {
+    resetMockStore();
+    return new HttpResponse(null, { status: 204 });
+  }),
+];
