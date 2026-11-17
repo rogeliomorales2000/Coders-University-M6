@@ -4,10 +4,11 @@ import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { AgentsModule } from './agents/agents.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { ChatModule } from './chat/chat.module.js';
 import { DomainExceptionFilter } from './common/domain-exception.filter.js';
 
 @Module({
-  imports: [AgentsModule],
+  imports: [AgentsModule, ChatModule],
   controllers: [AppController],
   providers: [
     AppService,
