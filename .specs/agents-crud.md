@@ -1,21 +1,23 @@
 ---
 title: CRUD de agentes
-status: rascunho
+status: concluída
 created: 2026-11-12
-updated: 2026-11-12
+updated: 2026-11-17
 owner: a definir
 type: crud
 ---
 
 # CRUD de agentes
 
+> **Estado (2026-11-17):** implementado de ponta a ponta — `PrismaService`, módulo NestJS em camadas, CRUD de agentes, configurações versionadas, ativação, validações Zod, tratamento de erros e testes unitários/e2e. Ver [`.plans/agents-crud-plan.md`](../.plans/agents-crud-plan.md).
+
 ## 1. Contexto e problema
 
 O objetivo do produto é gerenciar agentes customizados/privados (ver `.docs/BUSNIESS.md`). Hoje, porém, o `apps/api` é apenas um "Hello World" do NestJS 12 e **não existe** domínio de agentes, persistência, ORM nem autenticação (ver `.docs/ARCHITECTURE.md`, seção "Alvo").
 
-Sem uma forma de criar, listar, consultar, atualizar e remover agentes — junto com a configuração de trigger de cada um — não há base para as próximas capacidades do produto (execução manual, agendamento e, futuramente, integração com o Mastra.ai).
+Sem uma forma de criar, listar, consultar, atualizar e remover agentes — junto com a configuração de trigger de cada um — não há base para as próximas capacidades do produto (execução manual, agendamento e chat via LangChain + Ollama).
 
-Esta spec entrega o **CRUD interno de agentes** no backend, persistido em PostgreSQL, com separação de camadas para permitir uma futura API pública e a futura integração com o Mastra.ai sem reescrever o domínio.
+Esta spec entrega o **CRUD interno de agentes** no backend, persistido em PostgreSQL, com separação de camadas para permitir uma futura API pública e a engine de chat sem reescrever o domínio.
 
 ## 2. Objetivo
 
@@ -32,7 +34,7 @@ Disponibilizar endpoints HTTP internos no `apps/api` para gerenciar o ciclo de v
 - Configuração de modelo/LLM e parâmetros: `model`, `temperature`, `maxTokens` e `settings` (JSONB).
 - Validação de entrada com **Zod** via `StandardSchemaValidationPipe`.
 - Endpoints REST internos em `/agents` (CRUD + sub-recurso de configurações), sem autenticação nesta entrega.
-- Separação em camadas (`interface` / `application` / `domain` / `infrastructure`) e porta para futura integração com o Mastra.ai.
+- Separação em camadas (`interface` / `application` / `domain` / `infrastructure`).
 - Infra local de desenvolvimento: `compose.yaml` com PostgreSQL e `.env.example` com `DATABASE_URL`.
 - Migração inicial, testes unitários e testes e2e do CRUD.
 - Script `check-types` no `apps/api` (`tsc --noEmit`) para o portão da raiz.
@@ -42,7 +44,7 @@ Disponibilizar endpoints HTTP internos no `apps/api` para gerenciar o ciclo de v
 - Execução de agentes (manual ou via trigger). O CRUD apenas **armazena** a configuração.
 - Agendador cron real (`@nestjs/schedule` não será registrado nesta entrega).
 - Webhooks públicos ou qualquer endpoint de integração externa.
-- Integração efetiva com o Mastra.ai (sem chamadas externas nesta entrega).
+- Integração com LLM/engine de chat (sem chamadas externas nesta entrega). A aba Chat é escopo da spec 003.
 - API pública/versionada, autenticação, autorização, multi-tenancy ou compartilhamento de agentes.
 - UI em `apps/web` (o app React + Vite continua "Alvo").
 - Versionamento de instruções do agente (apenas configurações são versionadas).
@@ -93,7 +95,6 @@ Disponibilizar endpoints HTTP internos no `apps/api` para gerenciar o ciclo de v
 - **RF-08** — Ativar uma versão específica do histórico, garantindo que apenas ela fique ativa.
 - **RF-09** — Expor a configuração ativa nos retornos de agente (detalhe e listagem).
 - **RF-10** — Retornar erros com os códigos HTTP e mensagens definidos na seção 8.
-- **RF-11** — Acionar a porta `AgentProviderPort` após escritas bem-sucedidas (create/update/delete), usando o `NoopAgentProvider` (sem I/O) nesta entrega.
 
 ## 6. Regras de negócio
 
@@ -110,7 +111,7 @@ Disponibilizar endpoints HTTP internos no `apps/api` para gerenciar o ciclo de v
 - **RN-11** — Ativar uma configuração que já está ativa é idempotente (`200`), sem criar nova versão.
 - **RN-12** — Toda operação de escrita que altera a configuração ativa é transacional: a anterior é desativada e a nova é ativada na mesma transação; em falha, nada muda. A criação de versão adquire lock da linha do agente (`SELECT ... FOR UPDATE`) para serializar concorrência e calcular `version = max + 1` com segurança.
 - **RN-13** — `DELETE` é físico e em cascata para `agents_configs`. A operação é idempotente apenas no sentido de que um segundo `DELETE` retorna `404`.
-- **RN-14** — Nenhuma chamada externa (Mastra.ai ou outra) é feita nesta entrega.
+- **RN-14** — Nenhuma chamada externa (LLM ou outra) é feita nesta entrega.
 
 ## 7. Modelo de dados
 
@@ -339,7 +340,7 @@ Códigos usados: `400`, `404`, `409`, `500`. Mensagens devem ser legíveis e ind
 
 ## 9. Arquitetura e organização
 
-O módulo fica em `apps/api/src/agents` e respeita a separação em camadas, preparando a futura API pública e o adapter do Mastra.ai:
+O módulo fica em `apps/api/src/agents` e respeita a separação em camadas, preparando a futura API pública e o módulo de chat:
 
 ```
 apps/api/
@@ -357,8 +358,6 @@ apps/api/
         │   ├── agent-config.ts
         │   └── agent.repository.ts        # porta de persistência
         ├── application/
-        │   ├── ports/
-        │   │   └── agent-provider.port.ts # futura Mastra.ai
         │   └── use-cases/
         │       ├── create-agent.use-case.ts
         │       ├── list-agents.use-case.ts
@@ -369,8 +368,7 @@ apps/api/
         │       ├── list-agent-configs.use-case.ts
         │       └── activate-agent-config.use-case.ts
         ├── infrastructure/
-        │   ├── prisma-agent.repository.ts
-        │   └── noop-agent.provider.ts     # sem chamadas externas
+        │   └── prisma-agent.repository.ts
         └── interface/
             └── http/
                 ├── agents.controller.ts
@@ -387,23 +385,13 @@ Regras de dependência:
 
 - `domain` e `application` **não** importam NestJS, Express, Prisma nem Zod.
 - `interface/http` conhece HTTP/Zod/Nest e chama os use-cases.
-- `infrastructure` implementa as portas (`AgentRepository`, `AgentProvider`) com Prisma/no-op.
+- `infrastructure` implementa a porta `AgentRepository` com Prisma.
 - A futura API pública pode reutilizar os mesmos use-cases criando outro controller (`interface/public-api`), sem tocar em regra de negócio.
-- A futura integração com o Mastra.ai implementará `AgentProviderPort` em `infrastructure/providers/`. O contrato da porta nesta entrega é:
-
-  ```ts
-  export interface AgentProviderPort {
-    upsert(snapshot: AgentSnapshot): Promise<void>;
-    remove(agentId: string): Promise<void>;
-  }
-  ```
-
-  Os use-cases de create/update/delete chamam `upsert`/`remove` **após** a persistência local; `NoopAgentProvider` resolve sem I/O. Falhas do provider não revertem a escrita local nesta versão (a futura integração deve usar outbox/retry).
-
+- A engine de chat (spec 003) lê o agente e a configuração ativa pelo `AgentRepository`; não há sincronização externa nesta entrega.
 - Imports relativos terminam em `.js` (ESM), conforme `.docs/DEVELOPMENT.md`.
 - `PrismaModule` é global e expõe `PrismaService`, que conecta no `onModuleInit` e desconecta no shutdown.
 
-Dependências previstas: `@prisma/client`, `prisma` (dev), `zod`, `cron`. A versão de cada uma deve ser a estável compatível com Node 24/ESM e fixada no `package.json`; seguir a documentação oficial da versão instalada (Prisma pode ter mudanças de geração/config entre majors).
+Dependências previstas: `@prisma/client`, `prisma` (dev), `zod`, `croner` (validação de cron, mesma biblioteca do frontend). A versão de cada uma deve ser a estável compatível com Node 24/ESM e fixada no `package.json`; seguir a documentação oficial da versão instalada (Prisma pode ter mudanças de geração/config entre majors).
 
 Infra local:
 
@@ -436,7 +424,7 @@ Infra local:
 - **CA-09** — `DELETE /agents/:id` retorna `204` e remove o agente e suas configurações (cascata); novo `GET`/`DELETE` retorna `404`.
 - **CA-10** — Nome duplicado retorna `409`; demais validações (nome/instruções vazios, limites de tamanho, `temperature` fora de 0–2, `maxTokens` inválido, `cronExpression` ausente/inválida para `CRON`, `cronExpression` presente para `MANUAL`, timezone inválido, campo desconhecido) retornam `400`.
 - **CA-11** — O banco contém apenas as tabelas `agents` e `agents_configs` no schema `public` (além das tabelas internas do Prisma), com o índice único parcial de configuração ativa ativo.
-- **CA-12** — Nenhuma chamada externa é feita durante o CRUD (o Mastra.ai não é acionado); `NoopAgentProvider` é o provider registrado e é acionado nos fluxos de create/update/delete.
+- **CA-12** — Nenhuma chamada externa é feita durante o CRUD; o chat é o único consumidor de LLM e pertence à spec 003.
 - **CA-13** — Testes unitários dos use-cases e de validação passam; testes e2e cobrem criar, listar, consultar, atualizar, versionar config, ativar versão e remover.
 - **CA-14** — `bun run --filter=api lint`, `bun run --filter=api check-types`, `bun run --filter=api test`, `bun run --filter=api test:e2e` e `bun run --filter=api build` passam.
 - **CA-15** — Subir com `DATABASE_URL` ausente falha com mensagem clara; com `compose.yaml` + `.env` a API sobe e responde ao CRUD.
@@ -448,7 +436,6 @@ Infra local:
 - Use-cases com repositório fake em memória: criar, listar, obter, atualizar, remover, criar config, listar configs, ativar config.
 - Validação Zod: cada regra de RN-01 a RN-10, incluindo cron e timezone.
 - Invariante de versão: nova config incrementa versão e desativa a anterior.
-- `NoopAgentProvider.upsert/remove` é chamado nos use-cases correspondentes, sem I/O, com o snapshot esperado.
 
 ### E2E (Vitest + Supertest + PostgreSQL)
 
@@ -470,7 +457,7 @@ bun run build
 
 ## 13. Riscos e dependências
 
-- **Mastra.ai — API/SDK a confirmar:** a integração está fora de escopo, então o risco não bloqueia esta entrega. Antes da spec de integração, confirmar a versão do Mastra, o formato de configuração de agentes (instructions/model/tools) e a estratégia de sincronização.
+- **Engine de chat:** a integração com LangChain + Ollama está na spec 003; esta entrega apenas persiste os dados consumidos por ela.
 - **Prisma + ESM + NestJS 12:** versões recentes do Prisma podem exigir configuração de geração/ESM diferente. Mitigação: seguir a documentação da versão instalada e validar com `build`/`test` cedo.
 - **PostgreSQL local/CI:** e2e depende de um Postgres disponível. Mitigação: `compose.yaml` + `DATABASE_URL_E2E` documentados; sem banco, o teste falha com mensagem explícita.
 - **Índice único parcial:** não é declarativo no Prisma; precisa de SQL na migração. Mitigação: teste e2e e inspeção `\d agents_configs`.
@@ -484,7 +471,7 @@ bun run build
 ### Entrevista (`feature-concept`)
 
 1. **Escopo inicial:** API no backend (NestJS), sem UI. `apps/web` continua fora.
-2. **Mastra.ai:** CRUD local agora; integração futura. Sem chamadas externas nesta spec. Foi criada a porta `AgentProviderPort` e um `NoopAgentProvider` para o encaixe futuro.
+2. **Engine de execução:** o CRUD é local e não faz chamadas externas. A engine de chat via LangChain + Ollama está na spec 003 e lê os dados persistidos diretamente.
 3. **Persistência:** PostgreSQL + **Prisma ORM + Prisma Migrate**, schema `public`, tabelas `agents` e `agents_configs`.
 4. **Relação:** `agents` 1:N `agents_configs`, com histórico de versões e uma única configuração ativa por agente.
 5. **Trigger:** apenas um por agente. Nesta versão: `MANUAL` (execução via interface/endpoint no futuro) ou `CRON` (execução automática no futuro). Webhooks públicos e integrações externas ficam fora.
@@ -503,7 +490,6 @@ bun run build
 
 ### Questões em aberto (não bloqueiam esta spec)
 
-- Obter a documentação da API/SDK do **Mastra.ai** (versão, formato de agente e autenticação) para a spec de integração.
 - Definir, na spec de execução, como a `cronExpression` e o `timezone` serão consumidos e qual biblioteca de scheduler será usada.
 - Definir, na spec de UI, se a edição de agente + configuração será um único formulário (duas chamadas) ou um endpoint composto.
 

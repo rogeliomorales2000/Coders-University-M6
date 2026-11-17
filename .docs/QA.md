@@ -11,16 +11,17 @@ bun run format       # Prettier (root)
 bun run build        # build de todos os workspaces (via turbo)
 ```
 
-> **Atenção:** a task `check-types` está declarada no `turbo.json`, mas **nenhum workspace define o script `check-types` hoje**. Enquanto isso, `bun run check-types` não checa nada. Ao criar/adjustar um workspace, adicione `"check-types": "tsc --noEmit"` (ou equivalente).
+> A task `check-types` roda `tsc --noEmit` em `api` e `web`. Ao criar um workspace, adicione `"check-types": "tsc --noEmit"` (ou equivalente).
 
 ## 2. Portões do `apps/api`
 
 ```sh
-bun run --filter=api lint       # oxlint --type-aware src/ test/
-bun run --filter=api test       # Vitest (unit)
-bun run --filter=api test:e2e   # Vitest (e2e)
-bun run --filter=api test:cov   # cobertura
-bun run --filter=api build      # nest build
+bun run --filter=api lint        # oxlint --type-aware src/ test/ prisma.config.ts
+bun run --filter=api check-types # tsc --noEmit
+bun run --filter=api test        # Vitest (unit)
+bun run --filter=api test:e2e    # Vitest (e2e)
+bun run --filter=api test:cov    # cobertura
+bun run --filter=api build       # prisma generate + nest build
 ```
 
 ## 3. Ordem recomendada

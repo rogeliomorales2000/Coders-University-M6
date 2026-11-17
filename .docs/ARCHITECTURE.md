@@ -19,6 +19,8 @@ Plataforma para **gerenciar agentes customizados/personalizados/privados**: cria
 | Testes          | Vitest (api/web) + Playwright (web)             | Implementado |
 | Lint            | oxlint (type-aware) + oxlint-tsgolint           | Implementado |
 | Formatação      | Prettier                                        | Implementado |
+| Banco           | PostgreSQL 17 + Prisma 7.10.1                   | Implementado |
+| Chat/LLM        | LangChain + `@langchain/ollama` + Ollama        | Implementado |
 
 ## 3. Estrutura de workspaces
 
@@ -26,8 +28,16 @@ Plataforma para **gerenciar agentes customizados/personalizados/privados**: cria
 my-turborepo/
 ├── apps/
 │   ├── api/                       # NestJS 12 (ESM) — "api"
-│   │   ├── src/                   # main.ts, app.module.ts, app.controller.ts, app.service.ts
+│   │   ├── prisma/                # schema, migrações e SQL manual (PostgreSQL)
+│   │   ├── src/
+│   │   │   ├── agents/            # CRUD de agentes e configurações versionadas
+│   │   │   ├── chat/              # conversas, mensagens e stream SSE
+│   │   │   ├── prisma/            # PrismaService e PrismaModule
+│   │   │   ├── common/            # filtro global de exceções de domínio
+│   │   │   └── generated/prisma/  # Prisma Client gerado (ignorado pelo Git)
 │   │   ├── test/                  # testes e2e (Vitest, vitest.config.e2e.ts)
+│   │   ├── prisma.config.ts       # configuração do Prisma CLI
+│   │   ├── .env.example           # PORT, DATABASE_URL(_E2E), OLLAMA_*
 │   │   ├── nest-cli.json
 │   │   └── package.json
 │   └── web/                       # React + Vite — "web" (Agents Studio)
@@ -35,8 +45,9 @@ my-turborepo/
 │       │   ├── app/               # bootstrap, providers, router
 │       │   ├── components/        # shell e componentes shadcn/ui
 │       │   ├── features/agents/   # API, hooks, schemas, componentes e telas do domínio
-│       │   ├── mocks/             # seed + handlers MSW (mock do contrato 001)
-│       │   ├── routes/            # lista, detalhe, criação, edição, configs, 404
+│       │   ├── features/chat/     # API, hooks e componentes da aba Chat
+│       │   ├── mocks/             # seed + handlers MSW (agentes e chat)
+│       │   ├── routes/            # lista, detalhe, criação, edição, configs, chat, 404
 │       │   └── test/              # setup Vitest e utilitários de render
 │       ├── e2e/                   # smoke Playwright (desktop + mobile)
 │       ├── public/                # mockServiceWorker.js
@@ -47,6 +58,9 @@ my-turborepo/
 │       ├── nextjs.json
 │       ├── react-library.json
 │       └── vite.json
+├── infra/
+│   └── postgres/init/             # criação do banco de testes no compose
+├── compose.yaml                   # PostgreSQL 17 local
 ├── .docs/                         # esta documentação
 ├── .specs/                        # specs e roadmap
 ├── .plans/                        # planos de execução
@@ -63,23 +77,32 @@ Workspaces declarados em `package.json`: `apps/*` e `packages/*`.
 ### `apps/api` — backend NestJS
 
 - Aplicação NestJS 12 **ESM** (`"type": "module"`), imports relativos com extensão `.js`.
-- Plataforma HTTP Express (`@nestjs/platform-express`); sobe em `process.env.PORT ?? 8080` (`src/main.ts`).
-- Bootstrap atual: apenas `AppModule` com `AppController`/`AppService` respondendo `GET /` → `"Hello World!"`.
-- Scripts: `build`, `start`, `start:dev`, `start:prod`, `lint` (oxlint), `test` (Vitest), `test:e2e`, `test:cov`.
+- Plataforma HTTP Express (`@nestjs/platform-express`); sobe em `process.env.PORT ?? 8080` (`src/main.ts`) e habilita shutdown hooks.
+- `AppModule` importa `AgentsModule` e `ChatModule`; registra globalmente `DomainExceptionFilter` (`APP_FILTER`) e `StandardSchemaValidationPipe` (`APP_PIPE`). `GET /` continua respondendo `"Hello World!"` como health básico.
+- **Persistência:** Prisma 7.10.1 + PostgreSQL 17. `prisma/schema.prisma` define `agents`, `agents_configs`, `conversations` e `messages`, com enums, FKs em cascata, índices e timestamps. A migração `20261113000000_init` inclui o índice único parcial de configuração ativa e os checks de cron via SQL manual; `20261116000000_agent_chat` adiciona o chat.
+- **PrismaService:** usa `@prisma/adapter-pg`, falha cedo quando `DATABASE_URL` não existe, conecta de forma lazy, desconecta no shutdown e expõe helper de transação com `PRISMA_TRANSACTION_MAX_WAIT_MS` e `PRISMA_TRANSACTION_TIMEOUT_MS` (padrão `5000`).
+- **CLI e geração:** `prisma.config.ts` (Prisma 7) carrega `.env`; o Prisma Client é gerado em `src/generated/prisma` (ignorado pelo Git) e o `build` roda `prisma generate`.
+- **CRUD de agentes:** `agents` em camadas `interface`/`application`/`domain`/`infrastructure`. Endpoints: `POST/GET /agents`, `GET/PATCH/DELETE /agents/:id`, `POST/GET /agents/:id/configs` e `POST /agents/:id/configs/:configId/activate`. Configurações são versionadas, com uma única ativa por agente; conflitos e validações são mapeados pelo filtro global.
+- **Chat:** `chat` em camadas equivalentes. Endpoints: `GET/POST /agents/:agentId/conversations`, `GET/DELETE /agents/:agentId/conversations/:conversationId` e `POST /agents/:agentId/conversations/:conversationId/messages` com SSE (`start`, `delta`, `done`, `error`).
+- **Engine de chat:** `ChatModelPort` abstrai o provider; `LangChainOllamaChatModel` usa `ChatOllama`, resolve o modelo ativo com fallback para `OLLAMA_MODEL`, lista modelos via `/api/tags` com cache de 30s e repassa `temperature`, `maxTokens` e opções conhecidas de `settings`.
+- **Regras do stream:** só agentes `ACTIVE` com configuração ativa; mensagem do usuário persistida antes do stream; assistente persistido como `COMPLETE` ou `FAILED` (com conteúdo parcial); uma geração ativa por conversa por instância via registry em memória.
+- **Infra local:** `compose.yaml` na raiz sobe PostgreSQL 17 com os bancos `agents` e `agents_test`; `apps/api/.env.example` documenta `PORT`, `DATABASE_URL`, `DATABASE_URL_E2E`, `PRISMA_TRANSACTION_MAX_WAIT_MS`, `PRISMA_TRANSACTION_TIMEOUT_MS` e `OLLAMA_*`.
+- **Testes:** Vitest unitário (use-cases e schemas) e e2e com Supertest + PostgreSQL (`DATABASE_URL_E2E`), usando adapter fake de chat. O e2e roda sequencialmente para evitar truncamento concorrente das tabelas.
+- Scripts: `build`, `start`, `start:dev`, `start:prod`, `lint` (oxlint), `check-types`, `test` (Vitest), `test:e2e`, `test:cov`, `db:generate`, `db:migrate`, `db:deploy`, `db:studio`.
 - Observabilidade: `AGENTS.md` do app aponta para o NestJS Observe, mas `ObserveModule` **não está** registrado — nada é enviado hoje.
 
 ### `apps/web` — console de agentes (Agents Studio)
 
 - **React 19 + Vite 8 + TypeScript strict**, SPA sem autenticação, UI em pt-BR.
 - **Tailwind CSS v4 + shadcn/ui** com tema dark único "bancada de instrumentos" e componentes acessíveis (Radix).
-- Rotas com **React Router 8** (lazy por rota): `/agents`, `/agents/new`, `/agents/:id`, `/agents/:id/edit`, `/agents/:id/configs/new` e fallback 404. Abas e filtros refletem a URL.
+- Rotas com **React Router 8** (lazy por rota): `/agents`, `/agents/new`, `/agents/:id`, `/agents/:id/edit`, `/agents/:id/configs/new` e fallback 404. O detalhe expõe as abas **Visão geral**, **Configurações** e **Chat**; abas, filtros, paginação e conversa selecionada refletem a URL (`?tab=chat&conversation=<id>`).
 - **Dados**: `fetch` nativo + **TanStack Query 5**, **Zod 4** + **react-hook-form**, formatação com `Intl` (pt-BR), mapeamento de erros do NestJS.
 - **Contrato da API de agentes coberto no cliente**: listar/filtrar/paginar, detalhe, criar (com configuração inicial opcional), editar, duplicar, alternar status, excluir, criar/listar/ativar versões de configuração.
-- **MSW 3** no browser e no Node com seed em memória, latência simulada, `404`/`409` e validações fiéis à spec `agents-crud.md`.
+- **Chat no cliente**: lista de conversas (sidebar no desktop e `select` no mobile), histórico completo, composer, stop, estados vazios/erro e bloqueio quando o agente está pausado ou sem configuração ativa. O stream usa `fetch` nativo + `AbortController`, com parser SSE próprio; o histórico é cacheado via TanStack Query e o texto é renderizado como **Markdown seguro** (`react-markdown` + `remark-gfm`, sem HTML cru).
+- **MSW 3** no browser e no Node com seed em memória, latência simulada, `404`/`409`, validações fiéis às specs e stream SSE simulado para o chat.
 - **Modos**: `VITE_API_MODE=mock|real` (default `mock` em dev e `real` em produção) e `VITE_API_URL=/api`; o dev server faz proxy de `/api` para `http://localhost:8080` removendo o prefixo.
-- **Testes**: Vitest + Testing Library (schemas, cliente, telas e formulários) e Playwright smoke desktop/mobile (`e2e/agents-smoke.spec.ts`).
+- **Testes**: Vitest + Testing Library (schemas, cliente, telas, formulários, chat e stream) e Playwright smoke desktop/mobile (`e2e/agents-smoke.spec.ts`).
 - Scripts: `dev`, `build`, `preview`, `lint` (oxlint), `check-types` (`tsc --noEmit`), `test`, `test:watch`, `test:e2e`.
-- **Limite atual**: o modo real ainda não pode ser validado porque o domínio de agentes não existe em `apps/api`.
 
 ### `packages/typescript-config` — `@repo/typescript-config`
 
@@ -90,7 +113,7 @@ Workspaces declarados em `package.json`: `apps/*` e `packages/*`.
 
 ### Raiz
 
-- `turbo.json` com as tasks `build`, `lint`, `check-types` e `dev`; `build.outputs` cobre `dist/**` (Vite/Nest) e `.next/**`.
+- `turbo.json` com as tasks `build`, `lint`, `check-types` e `dev`; `build.outputs` cobre `dist/**` (Vite/Nest), `generated/**` (Prisma Client) e `.next/**`.
 - Scripts raiz: `build`, `dev`, `lint`, `format`, `check-types`.
 - `.specs/` com roadmap (`INDEX.md`) e specs; `.plans/` com planos de execução; `adrs/` com decisões arquiteturais.
 
@@ -98,12 +121,11 @@ Workspaces declarados em `package.json`: `apps/*` e `packages/*`.
 
 > Confirme no código antes de usar qualquer item abaixo.
 
-- **Domínio de agentes no backend** — CRUD, configuração versionada, execução e verificação (ver `agents-crud.md` e `BUSNIESS.md`). O `apps/api` continua apenas com o "Hello World".
-- **Modo real do frontend** — o cliente e o contrato estão prontos, mas só podem ser validados após a API de agentes existir.
-- **Persistência** — banco de dados e ORM ainda **não decididos**. O NestJS tem pacotes first-party (`@nestjs/typeorm`, `@nestjs/drizzle`, `@nestjs/mongoose`, `@nestjs/sequelize`); a escolha é decisão pendente.
+- **Execução/agendamento de agentes** — o chat manual existe, mas não há execução automática, cron real, histórico de execuções nem verificação de saúde do agente.
+- **Ferramentas/function calling, RAG, anexos e imagens** — o chat atual é somente texto.
 - **Autenticação/autorização** — não decididas (o console web é interno e sem login nesta fase).
-- **Execução/agendamento de agentes** — sem engine, cron real, histórico de execuções ou integração com Mastra.ai.
-- **Script `check-types` no `api`** — a task existe no `turbo.json` e o `web` já declara o script, mas o `api` ainda não.
+- **Lock distribuído de streaming e retomada após reload** — o registry é em memória e cobre uma instância; não há retomada de stream.
+- **Paginação/renomeação/regeneração de mensagens** — o histórico é carregado completo e não há edição ou regeneração nesta entrega.
 - **Script `commit-and-push`** — referenciado pela skill `implement-me`, mas **não existe** no `package.json` raiz.
 - **`@repo/ui` e `@repo/eslint-config`** — foram removidos do scaffold do `create-turbo` e não existem.
 

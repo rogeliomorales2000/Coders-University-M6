@@ -7,10 +7,12 @@ Monorepo gerenciado com [Turborepo](https://turborepo.dev/) e [Bun](https://bun.
 ```
 my-turborepo/
 ├── apps/
-│   ├── api/                    # Backend NestJS 12 (ESM) — "api"
+│   ├── api/                    # Backend NestJS 12 (ESM) + Prisma — "api"
 │   └── web/                    # Console React + Vite (Agents Studio) — "web"
 ├── packages/
 │   └── typescript-config/      # @repo/typescript-config
+├── infra/postgres/init/        # criação do banco de testes no compose
+├── compose.yaml                # PostgreSQL 17 local
 ├── .docs/                      # documentação do projeto
 ├── .specs/                     # specs e roadmap
 ├── .plans/                     # planos de execução
@@ -25,7 +27,9 @@ my-turborepo/
 | `apps/web`                   | Console **React 19 + Vite 8** (Tailwind, shadcn/ui). | Implementado |
 | `packages/typescript-config` | Configs TS compartilhadas.                           | Implementado |
 
-O frontend funciona em modo **mock** (MSW) enquanto o domínio de agentes não existe em `apps/api`. Use `VITE_API_MODE=real` para apontar ao backend real quando disponível.
+O backend expõe o **CRUD de agentes**, configurações versionadas e o **chat com streaming SSE**, com persistência em **PostgreSQL 17 + Prisma 7.10.1** e engine **LangChain + Ollama**. O schema e as migrações ficam em `apps/api/prisma/`; o `compose.yaml` sobe o banco local.
+
+O frontend funciona em modo **mock** (MSW) por padrão e também em **modo real** (`VITE_API_MODE=real`) contra a API. A aba **Chat** do detalhe do agente usa Ollama quando o backend está em modo real.
 
 O scaffold padrão do `create-turbo` (`apps/web`, `apps/docs`, `packages/ui`, `packages/eslint-config`) foi removido. A config compartilhada de TypeScript foi mantida.
 
@@ -56,10 +60,25 @@ Para rodar uma tarefa em um workspace específico:
 
 ```sh
 bunx turbo run dev --filter=api
+bun run --filter=api db:migrate   # aplica migrações no PostgreSQL local
+bun run --filter=api db:studio    # Prisma Studio
+bun run --filter=api test         # Vitest unitário
+bun run --filter=api test:e2e     # Vitest e2e (precisa de DATABASE_URL_E2E)
 bun run --filter=web dev          # http://localhost:5173 (mock por padrão)
 bun run --filter=web test         # Vitest
 bun run --filter=web test:e2e     # Playwright (desktop + mobile)
 ```
+
+## Banco de dados local
+
+```sh
+cp apps/api/.env.example apps/api/.env   # PowerShell: Copy-Item apps/api/.env.example apps/api/.env
+docker compose up -d                      # PostgreSQL 17 em localhost:5432
+bun run --filter=api db:migrate           # prisma migrate dev
+ollama pull qwen3:4b-instruct-2507-q4_K_M # modelo padrão do chat
+```
+
+Para conversar em modo real, suba a API (`bun run --filter=api start:dev`), o Ollama (`ollama serve`) e o web com `VITE_API_MODE=real`. Detalhes, variáveis de ambiente e alternativas sem Docker em [`DEVELOPMENT.md`](./.docs/DEVELOPMENT.md).
 
 ## Criando um novo app
 

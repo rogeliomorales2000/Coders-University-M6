@@ -50,7 +50,7 @@ Disponibilizar em `apps/web` (React + Vite) uma interface dark, responsiva (desk
 - Implementação da API de agentes (spec 001) — o modo real depende dela.
 - Autenticação, autorização, login, perfis, times ou multi-tenancy.
 - Execução/teste de agentes, histórico de execuções, agendador cron real ou streaming.
-- Integração com Mastra.ai ou qualquer provedor de LLM.
+- Integração com provedores de LLM.
 - Edição da configuração **ativa** in-place; toda alteração gera nova versão (regra da spec 001).
 - Endpoint composto de agente + configuração; a UI compõe chamadas existentes.
 - Command palette (⌘K), diff visual entre versões, editor JSON sofisticado (CodeMirror/Monaco) ou cópia do ID como funcionalidade destacada.

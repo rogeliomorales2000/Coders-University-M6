@@ -36,6 +36,11 @@ bun run --filter=api test          # testes unitários (Vitest)
 bun run --filter=api test:e2e      # testes e2e
 bun run --filter=api test:cov      # cobertura
 bun run --filter=api lint          # oxlint --type-aware
+bun run --filter=api check-types   # tsc --noEmit
+bun run --filter=api db:generate   # prisma generate
+bun run --filter=api db:migrate    # prisma migrate dev (banco local)
+bun run --filter=api db:deploy     # prisma migrate deploy (CI/produção)
+bun run --filter=api db:studio     # Prisma Studio
 ```
 
 ### `apps/web`
@@ -53,12 +58,46 @@ bun run --filter=web test:e2e      # Playwright (desktop + Pixel 7)
 
 O `test:e2e` sobe o dev server em modo mock automaticamente. Se os browsers do Playwright ainda não estiverem instalados, rode `bunx playwright install chromium` (na pasta `apps/web` ou na raiz).
 
+### Banco de dados local (PostgreSQL + Prisma)
+
+```sh
+# 1. Crie o .env do api a partir do exemplo
+cp apps/api/.env.example apps/api/.env
+# PowerShell: Copy-Item apps/api/.env.example apps/api/.env
+
+# 2. Suba o PostgreSQL local (bancos `agents` e `agents_test`)
+docker compose up -d
+
+# 3. Aplique a migração inicial
+bun run --filter=api db:migrate
+```
+
+- `db:migrate` usa `prisma migrate dev` e exige o banco local. `db:deploy` aplica migrações em CI/produção.
+- `db:generate` regenera o Prisma Client em `apps/api/src/generated/prisma` (ignorado pelo Git). O `build` do `api` já roda `prisma generate`.
+- `db:studio` abre o Prisma Studio.
+- Sem Docker, `bunx prisma dev --detach` (em `apps/api`) sobe um PostgreSQL local; use a URL impressa em `DATABASE_URL` para migrar/validar.
+- Para validar o schema sem conectar no banco: `bunx prisma validate` (em `apps/api`).
+- `DATABASE_URL_E2E` é usada pelos testes e2e. Eles truncam as tabelas de agentes antes de cada teste, então **não aponte para um banco com dados reais**. O e2e roda com `fileParallelism: false` e timeout de transação maior para evitar interferência entre specs.
+
+### Chat local (Ollama)
+
+```sh
+ollama serve                                  # http://localhost:11434
+ollama pull qwen3:4b-instruct-2507-q4_K_M     # modelo padrão do fallback
+```
+
+- `OLLAMA_BASE_URL` aponta para o serviço; `OLLAMA_MODEL` é o modelo de fallback quando `config.model` não está disponível.
+- `OLLAMA_REQUEST_TIMEOUT_MS` controla o timeout do stream (padrão `120000`). Em máquinas com CPU lenta, o primeiro carregamento do modelo pode exigir um valor maior.
+- Os testes e2e **não** dependem do Ollama real: o módulo de teste injeta um adapter fake. A validação com Ollama é manual, via aba Chat com `VITE_API_MODE=real` ou via `POST /agents/:agentId/conversations/:conversationId/messages`.
+
 ## 3. Portas
 
 | Serviço        | Porta            | Observação                                                                       |
 | -------------- | ---------------- | -------------------------------------------------------------------------------- |
 | `apps/api`     | `8080` (default) | `process.env.PORT ?? 8080` (`apps/api/src/main.ts`).                             |
 | `apps/web`     | `5173`           | Vite com `strictPort`; proxy de `/api` para `http://localhost:8080`.             |
+| PostgreSQL     | `5432`           | `compose.yaml` (serviço `postgres`) — bancos `agents` e `agents_test`.           |
+| Ollama         | `11434`          | `OLLAMA_BASE_URL`; usado pelo chat via LangChain.                                |
 | MSW no browser | —                | `VITE_API_MODE=mock` (default em dev) intercepta as chamadas no próprio browser. |
 
 ## 4. Convenções de código
@@ -68,19 +107,25 @@ O `test:e2e` sobe o dev server em modo mock automaticamente. Se os browsers do P
 - O app é **ESM** (`"type": "module"`): **imports relativos terminam em `.js`** (ex.: `import { AppModule } from './app.module.js'`).
 - `__dirname` não existe — use `import.meta.dirname`.
 - **Testes rodam em Vitest**, então mocks são `vi.fn()` (não `jest.fn()`).
-- Lint com **oxlint** (`oxlint --type-aware src/ test/`); formatação com Prettier.
+- Lint com **oxlint** (`oxlint --type-aware src/ test/ prisma.config.ts`); formatação com Prettier.
 - Antes de adicionar biblioteca, confira os pacotes first-party do Nest listados em `apps/api/AGENTS.md`.
 - Validação aceita Standard Schema (Zod/Valibot/ArkType) via `StandardSchemaValidationPipe`; `class-validator` continua disponível via `ValidationPipe`.
+- **Prisma 7:** schema em `apps/api/prisma/schema.prisma`, migrações em `apps/api/prisma/migrations/` e client gerado em `apps/api/src/generated/prisma` (ignorado). O CLI lê `apps/api/prisma.config.ts`; `prisma generate` funciona sem banco, mas migrações exigem `DATABASE_URL`.
+- **SQL manual na migração:** o índice único parcial de configuração ativa e os checks de cron não são declarativos no Prisma 7. Preserve-os ao criar migrações futuras.
+- **Transações Prisma:** use `PrismaService.transaction()` (ou `transactionOptions()` em batch) para que `PRISMA_TRANSACTION_MAX_WAIT_MS` e `PRISMA_TRANSACTION_TIMEOUT_MS` sejam respeitados. O padrão é `5000`; o e2e usa `30000`.
+- **Camadas:** `domain`/`application` não importam Nest, Prisma, Zod ou LangChain; `interface/http` valida com Zod e chama use-cases; `infrastructure` implementa as portas.
+- **Chat/SSE:** o controller usa `@Sse(..., { method: RequestMethod.POST })` e `@SseSignal()`; o stream é produzido pelo use-case e exposto como `Observable<MessageEvent>`. Persistência e abort/erro ficam no use-case, não no controller.
 
 ### Frontend (`apps/web`)
 
 - **React 19 + Vite 8**, TypeScript strict, alias `@/` → `src/`.
-- Estrutura por **feature**: `src/features/agents` concentra API, hooks, schemas, componentes e telas; `src/routes` apenas compõe páginas.
+- Estrutura por **feature**: `src/features/agents` concentra API, hooks, schemas, componentes e telas; `src/features/chat` concentra conversas e stream; `src/routes` apenas compõe páginas.
 - UI: **Tailwind CSS v4 + shadcn/ui**; tokens semânticos em `src/styles/globals.css`. Não use cores literais soltas — prefira os tokens (`background`, `foreground`, `primary`, `muted`, `border`, etc.).
 - Dados: **TanStack Query** para cache/invalidação; `fetch` centralizado em `src/lib/api-client.ts`; erros do NestJS normalizados em `features/agents/lib/error-mapping.ts`.
 - Formulários: **react-hook-form + Zod**; mensagens em pt-BR e erros da API mapeados para o campo correspondente.
+- Chat: `fetch` nativo com parser SSE e `AbortController`; o estado local do stream coexiste com o histórico persistido no TanStack Query. Markdown é renderizado com `react-markdown` + `remark-gfm` e `skipHtml`.
 - Testes: `*.test.ts(x)` ao lado do código (Vitest + Testing Library); e2e em `apps/web/e2e` (Playwright, modo mock).
-- O mock (MSW) vive em `src/mocks` e deve permanecer fiel ao contrato da spec `agents-crud.md`.
+- O mock (MSW) vive em `src/mocks` e deve permanecer fiel aos contratos das specs `agents-crud.md` e `003-agent-chat.md`.
 
 ### Geral
 
@@ -93,10 +138,11 @@ O `test:e2e` sobe o dev server em modo mock automaticamente. Se os browsers do P
 
 - Arquivos `.env*` são ignorados pelo Git (`.gitignore`).
 - A task `build` do Turborepo inclui `.env*` como input.
-- O `api` usa `PORT` (opcional). Observabilidade (NestJS Observe) usaria `OBSERVE_APP_KEY`/`OBSERVE_APP_SECRET`, mas **não está configurada**.
+- O `api` usa `PORT` (opcional), `DATABASE_URL` (PostgreSQL; obrigatória para o Prisma CLI e para o boot da API), `DATABASE_URL_E2E` (testes e2e), `PRISMA_TRANSACTION_MAX_WAIT_MS` e `PRISMA_TRANSACTION_TIMEOUT_MS` (opcionais, padrão `5000`), `OLLAMA_BASE_URL`, `OLLAMA_MODEL` e `OLLAMA_REQUEST_TIMEOUT_MS`. Veja `apps/api/.env.example`.
+- Observabilidade (NestJS Observe) usaria `OBSERVE_APP_KEY`/`OBSERVE_APP_SECRET`, mas **não está configurada**.
 - O `web` usa `VITE_API_MODE` (`mock` em dev, `real` em produção) e `VITE_API_URL` (default `/api`). Veja `apps/web/.env.example`.
   - `mock`: MSW intercepta no browser, sem backend.
-  - `real`: chamadas HTTP reais via proxy de dev (`/api` → `http://localhost:8080`). Hoje o backend ainda não implementa o contrato de agentes.
+  - `real`: chamadas HTTP reais via proxy de dev (`/api` → `http://localhost:8080`). Requer `apps/api` e PostgreSQL rodando; o chat também requer Ollama.
 
 ## 6. Adicionar um novo app
 
