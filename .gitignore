@@ -18,6 +18,10 @@ coverage
 # Turbo
 .turbo
 
+# Prisma
+apps/api/generated/
+apps/api/src/generated/
+
 # Vercel
 .vercel
 
@@ -26,6 +30,7 @@ coverage
 out/
 build
 dist
+*.tsbuildinfo
 
 
 # Debug
