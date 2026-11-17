@@ -27,10 +27,13 @@ bunx turbo run dev --filter=api
 bunx turbo run dev --filter=web
 ```
 
+> O `api` usa `nest start --watch`. No primeiro start, a compilação pode levar cerca de 1 minuto antes de abrir a porta `8080`; aguarde a mensagem `Nest application successfully started`.
+
 ### `apps/api`
 
 ```sh
-bun run --filter=api start:dev     # watch mode
+bun run --filter=api dev           # watch mode (task "dev" usada pelo Turbo)
+bun run --filter=api start:dev     # alias direto do watch mode
 bun run --filter=api start:prod    # produção (node dist/main)
 bun run --filter=api test          # testes unitários (Vitest)
 bun run --filter=api test:e2e      # testes e2e
