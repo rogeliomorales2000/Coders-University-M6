@@ -36,6 +36,7 @@ import { CopyButton } from "@/features/agents/components/copy-button";
 import { DeleteAgentDialog } from "@/features/agents/components/delete-agent-dialog";
 import { DuplicateAgentDialog } from "@/features/agents/components/duplicate-agent-dialog";
 import { apiErrorMessage } from "@/features/agents/lib/error-mapping";
+import { AgentChatPanel } from "@/features/chat/components/agent-chat-panel";
 import { useState } from "react";
 import { NotFoundPage } from "./not-found-page";
 
@@ -44,6 +45,7 @@ const TABS = [
   "instrucoes",
   "configuracao",
   "historico",
+  "chat",
 ] as const;
 type AgentTab = (typeof TABS)[number];
 
@@ -174,7 +176,7 @@ function AgentDetailSkeleton() {
       <Skeleton className="mt-2 h-3 w-96 max-w-full" />
       <Skeleton className="mt-5 h-px w-full" />
       <div className="mt-6 flex gap-4">
-        {Array.from({ length: 4 }, (_, index) => (
+        {Array.from({ length: 5 }, (_, index) => (
           <Skeleton key={index} className="h-6 w-24" />
         ))}
       </div>
@@ -348,6 +350,12 @@ export function AgentDetailPage() {
           >
             Histórico
           </TabsTrigger>
+          <TabsTrigger
+            value="chat"
+            className="h-10 flex-none px-3 after:bottom-[-1px] data-[state=active]:text-foreground data-[state=active]:after:bg-primary data-[state=active]:after:opacity-100"
+          >
+            Chat
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent
@@ -438,6 +446,13 @@ export function AgentDetailPage() {
           className="animate-in pt-5 duration-100 fade-in-0"
         >
           <AgentConfigHistory agentId={agent.id} />
+        </TabsContent>
+
+        <TabsContent
+          value="chat"
+          className="animate-in pt-5 duration-100 fade-in-0"
+        >
+          <AgentChatPanel agent={agent} />
         </TabsContent>
       </Tabs>
 

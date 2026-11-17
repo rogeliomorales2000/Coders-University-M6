@@ -31,7 +31,7 @@ function isApiErrorBody(value: unknown): value is ApiErrorBody {
   );
 }
 
-function resolveUrl(path: string) {
+export function resolveApiUrl(path: string) {
   if (/^[a-z][a-z\d+\-.]*:\/\//i.test(path)) return path;
 
   const base = `${apiBaseUrl}${path.startsWith("/") ? path : `/${path}`}`;
@@ -55,6 +55,30 @@ function errorDetails(body: unknown): string[] {
   return body.message ? [body.message] : [];
 }
 
+export async function apiErrorFromResponse(
+  response: Response,
+): Promise<ApiError> {
+  const text = await response.text();
+  let parsed: unknown = null;
+
+  if (text) {
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = text;
+    }
+  }
+
+  const details = errorDetails(parsed);
+  const message =
+    details[0] ??
+    (typeof parsed === "string" && parsed.trim()
+      ? parsed
+      : "Não foi possível concluir a solicitação.");
+
+  return new ApiError(response.status, message, details);
+}
+
 export interface ApiRequestOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
 }
@@ -70,7 +94,7 @@ export async function apiRequest<T>(
     headers.set("content-type", "application/json");
   }
 
-  const response = await fetch(resolveUrl(path), {
+  const response = await fetch(resolveApiUrl(path), {
     ...options,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -78,6 +102,10 @@ export async function apiRequest<T>(
 
   if (response.status === 204) {
     return undefined as T;
+  }
+
+  if (!response.ok) {
+    throw await apiErrorFromResponse(response);
   }
 
   const text = await response.text();
@@ -89,17 +117,6 @@ export async function apiRequest<T>(
     } catch {
       parsed = text;
     }
-  }
-
-  if (!response.ok) {
-    const details = errorDetails(parsed);
-    const message =
-      details[0] ??
-      (typeof parsed === "string" && parsed.trim()
-        ? parsed
-        : "Não foi possível concluir a solicitação.");
-
-    throw new ApiError(response.status, message, details);
   }
 
   return parsed as T;

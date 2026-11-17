@@ -20,6 +20,15 @@ import {
   updateMockAgent,
   type MockAgent,
 } from "./seed";
+import {
+  appendMockMessage,
+  createMockConversation,
+  deleteMockConversation,
+  getMockConversation,
+  listMockConversations,
+  presentMockConversation,
+  resetMockChatStore,
+} from "./chat-store";
 
 const MAX_SETTINGS_BYTES = 16 * 1024;
 const isTest = import.meta.env.MODE === "test";
@@ -59,6 +68,39 @@ function notFound(message = "Agente não encontrado.") {
 function unknownRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   return value as Record<string, unknown>;
+}
+
+function hasOnlyKeys(body: Record<string, unknown>, keys: string[]) {
+  return Object.keys(body).every((key) => keys.includes(key));
+}
+
+function chatConflict(message: string) {
+  return HttpResponse.json(
+    { statusCode: 409, message: [message], error: "Conflict" },
+    { status: 409 },
+  );
+}
+
+const MOCK_CHAT_MODEL = "qwen3:4b-instruct-2507-q4_K_M";
+
+function mockAssistantReply(content: string) {
+  const quoted = content.replace(/\n/g, "\n> ");
+
+  return [
+    "Recebi sua mensagem:",
+    "",
+    `> ${quoted}`,
+    "",
+    "### Resposta simulada",
+    "- O modo mock mantém o histórico e o streaming no navegador.",
+    "- No modo real, a resposta vem do Ollama via LangChain.",
+    "",
+    "**Tudo certo por aqui.** Como posso ajudar no próximo passo?",
+  ].join("\n");
+}
+
+function chunkText(value: string) {
+  return value.match(/\S+\s*/g) ?? [value];
 }
 
 async function readBody(
@@ -364,6 +406,220 @@ export const handlers = [
     return HttpResponse.json(present(agent), { status: 201 });
   }),
 
+  http.get("*/api/agents/:agentId/conversations", async ({ params }) => {
+    await simulateLatency();
+    const agent = getMockAgent(String(params.agentId));
+    if (!agent) return notFound();
+
+    return HttpResponse.json({ data: listMockConversations(agent.id) });
+  }),
+
+  http.post(
+    "*/api/agents/:agentId/conversations",
+    async ({ request, params }) => {
+      await simulateLatency();
+      const agent = getMockAgent(String(params.agentId));
+      if (!agent) return notFound();
+
+      const body = await readBody(request);
+      if (!body) {
+        return badRequest(["O corpo da requisição deve ser um objeto JSON."]);
+      }
+      if (!hasOnlyKeys(body, ["title"])) {
+        return badRequest([
+          "O corpo da requisição contém campos desconhecidos.",
+        ]);
+      }
+
+      let title: string | null = null;
+      if (body.title !== undefined && body.title !== null) {
+        if (typeof body.title !== "string") {
+          return badRequest(["O título deve ser um texto."]);
+        }
+        const trimmed = body.title.trim();
+        if (trimmed.length > 120) {
+          return badRequest(["O título deve ter até 120 caracteres."]);
+        }
+        title = trimmed || null;
+      }
+
+      const conversation = createMockConversation(agent.id, title);
+      return HttpResponse.json(conversation, { status: 201 });
+    },
+  ),
+
+  http.get(
+    "*/api/agents/:agentId/conversations/:conversationId",
+    async ({ params }) => {
+      await simulateLatency();
+      const agent = getMockAgent(String(params.agentId));
+      if (!agent) return notFound();
+
+      const conversation = getMockConversation(
+        agent.id,
+        String(params.conversationId),
+      );
+      if (!conversation) return notFound("Conversa não encontrada.");
+
+      return HttpResponse.json(presentMockConversation(conversation));
+    },
+  ),
+
+  http.delete(
+    "*/api/agents/:agentId/conversations/:conversationId",
+    async ({ params }) => {
+      await simulateLatency();
+      const agent = getMockAgent(String(params.agentId));
+      if (!agent) return notFound();
+
+      const removed = deleteMockConversation(
+        agent.id,
+        String(params.conversationId),
+      );
+      if (!removed) return notFound("Conversa não encontrada.");
+
+      return new HttpResponse(null, { status: 204 });
+    },
+  ),
+
+  http.post(
+    "*/api/agents/:agentId/conversations/:conversationId/messages",
+    async ({ request, params }) => {
+      await simulateLatency();
+      const agent = getMockAgent(String(params.agentId));
+      if (!agent) return notFound();
+
+      const conversation = getMockConversation(
+        agent.id,
+        String(params.conversationId),
+      );
+      if (!conversation) return notFound("Conversa não encontrada.");
+
+      const body = await readBody(request);
+      if (!body) {
+        return badRequest(["O corpo da requisição deve ser um objeto JSON."]);
+      }
+      if (!hasOnlyKeys(body, ["content"])) {
+        return badRequest([
+          "O corpo da requisição contém campos desconhecidos.",
+        ]);
+      }
+      if (typeof body.content !== "string" || !body.content.trim()) {
+        return badRequest(["Informe uma mensagem."]);
+      }
+
+      const content = body.content.trim();
+      if (content.length > 20_000) {
+        return badRequest(["A mensagem deve ter até 20.000 caracteres."]);
+      }
+
+      if (agent.status !== "ACTIVE") {
+        return chatConflict("O agente está pausado e não pode conversar.");
+      }
+
+      if (!agent.activeConfig) {
+        return chatConflict(
+          "O agente não possui configuração ativa para conversar.",
+        );
+      }
+
+      const userMessage = appendMockMessage(conversation.id, "USER", content);
+      if (!userMessage) return notFound("Conversa não encontrada.");
+
+      const assistantMessageId = crypto.randomUUID();
+      const reply = mockAssistantReply(content);
+      const chunks = chunkText(reply);
+      const encoder = new TextEncoder();
+      let sent = "";
+      let finished = false;
+      let cancelled = false;
+
+      const stream = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          const send = (event: string, data: unknown) => {
+            if (cancelled) return;
+
+            try {
+              controller.enqueue(
+                encoder.encode(
+                  `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
+                ),
+              );
+            } catch {
+              cancelled = true;
+            }
+          };
+
+          send("start", {
+            conversationId: conversation.id,
+            userMessageId: userMessage.id,
+            assistantMessageId,
+            model: MOCK_CHAT_MODEL,
+          });
+
+          for (const chunk of chunks) {
+            if (cancelled) return;
+
+            if (!isTest) {
+              await delay(18 + Math.random() * 30);
+            } else {
+              await Promise.resolve();
+            }
+
+            if (cancelled) return;
+
+            sent += chunk;
+            send("delta", { content: chunk });
+          }
+
+          if (cancelled) return;
+
+          const saved = appendMockMessage(conversation.id, "ASSISTANT", sent, {
+            id: assistantMessageId,
+            model: MOCK_CHAT_MODEL,
+          });
+          finished = true;
+
+          send("done", {
+            assistantMessageId: saved?.id ?? assistantMessageId,
+            content: sent,
+            model: MOCK_CHAT_MODEL,
+            createdAt: saved?.createdAt ?? new Date().toISOString(),
+          });
+
+          try {
+            controller.close();
+          } catch {
+            // O cliente pode ter desconectado ao final do stream.
+          }
+        },
+        cancel() {
+          cancelled = true;
+
+          if (!finished) {
+            appendMockMessage(conversation.id, "ASSISTANT", sent, {
+              id: assistantMessageId,
+              status: "FAILED",
+              errorMessage: "Geração interrompida.",
+              model: MOCK_CHAT_MODEL,
+            });
+            finished = true;
+          }
+        },
+      });
+
+      return new HttpResponse(stream, {
+        status: 200,
+        headers: {
+          "content-type": "text/event-stream",
+          "cache-control": "no-cache, no-transform",
+          connection: "keep-alive",
+          "x-accel-buffering": "no",
+        },
+      });
+    },
+  ),
+
   http.get("*/api/agents/:id/configs", async ({ request, params }) => {
     await simulateLatency();
     const id = String(params.id);
@@ -456,6 +712,7 @@ export const handlers = [
 
   http.post("*/api/mock/reset", async () => {
     resetMockStore();
+    resetMockChatStore();
     return new HttpResponse(null, { status: 204 });
   }),
 ];

@@ -3,6 +3,7 @@ import { cleanup } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
 import { server } from "@/mocks/server";
 import { resetMockStore } from "@/mocks/seed";
+import { resetMockChatStore } from "@/mocks/chat-store";
 
 beforeAll(() => {
   server.listen({ onUnhandledFrame: "error" });
@@ -12,6 +13,7 @@ afterEach(() => {
   cleanup();
   server.resetHandlers();
   resetMockStore();
+  resetMockChatStore();
   window.sessionStorage.clear();
 });
 
