@@ -13,7 +13,9 @@ Todos executados na raiz do monorepo (Turborepo orquestra os workspaces):
 
 ```sh
 bun install          # instala as dependências de todos os workspaces
-bun run dev          # roda a task "dev" em todos os workspaces
+bun run dev          # roda a task "dev" em todos os workspaces (api + web)
+bun infra:up         # sobe o PostgreSQL local via Docker Compose
+bun infra:down       # derruba o PostgreSQL local
 bun run build        # roda a task "build" em todos os workspaces
 bun run lint         # roda a task "lint" em todos os workspaces
 bun run check-types  # roda a task "check-types" em todos os workspaces
@@ -69,7 +71,7 @@ cp apps/api/.env.example apps/api/.env
 # PowerShell: Copy-Item apps/api/.env.example apps/api/.env
 
 # 2. Suba o PostgreSQL local (bancos `agents` e `agents_test`)
-docker compose up -d
+bun infra:up
 
 # 3. Aplique a migração inicial
 bun run --filter=api db:migrate

@@ -49,7 +49,9 @@ Executados na raiz do monorepo:
 
 ```sh
 bun install          # instala as dependências
-bun run dev          # roda "dev" em todos os workspaces
+bun run dev          # roda "dev" em todos os workspaces (api + web)
+bun infra:up         # sobe o PostgreSQL local via Docker Compose
+bun infra:down       # derruba o PostgreSQL local
 bun run build        # roda "build" em todos os workspaces
 bun run lint         # roda "lint" em todos os workspaces
 bun run check-types  # roda "check-types" em todos os workspaces
@@ -73,7 +75,7 @@ bun run --filter=web test:e2e     # Playwright (desktop + mobile)
 
 ```sh
 cp apps/api/.env.example apps/api/.env   # PowerShell: Copy-Item apps/api/.env.example apps/api/.env
-docker compose up -d                      # PostgreSQL 17 em localhost:5432
+bun infra:up                              # PostgreSQL 17 em localhost:5432 (requer Docker rodando)
 bun run --filter=api db:migrate           # prisma migrate dev
 ollama pull qwen3:4b-instruct-2507-q4_K_M # modelo padrão do chat
 ```

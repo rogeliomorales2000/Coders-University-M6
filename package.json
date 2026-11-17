@@ -5,6 +5,8 @@
     "postinstall": "bun run --filter=api db:generate",
     "build": "turbo run build",
     "dev": "turbo run dev",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types"
