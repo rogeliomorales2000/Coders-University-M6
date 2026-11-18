@@ -13,6 +13,9 @@ if (databaseUrl) {
 }
 
 const describeDb = databaseUrl ? describe : describe.skip;
+const defaultModel = 'qwen3:4b-instruct-2507-q4_K_M';
+
+process.env.OLLAMA_MODEL = defaultModel;
 
 describeDb('Agents CRUD (e2e)', () => {
   let app: INestApplication<App>;
@@ -65,7 +68,7 @@ describeDb('Agents CRUD (e2e)', () => {
         triggerType: 'MANUAL',
         cronExpression: null,
         timezone: 'UTC',
-        model: null,
+        model: defaultModel,
         temperature: null,
         maxTokens: null,
         settings: null,

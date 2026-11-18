@@ -25,6 +25,7 @@ import {
 } from '../../application/use-cases/agent.use-cases.js';
 import {
   ACTIVATE_AGENT_CONFIG_USE_CASE,
+  AGENT_DEFAULT_MODEL,
   CREATE_AGENT_CONFIG_USE_CASE,
   CREATE_AGENT_USE_CASE,
   DELETE_AGENT_USE_CASE,
@@ -72,6 +73,8 @@ export class AgentsController {
     private readonly listAgentConfigs: ListAgentConfigsUseCase,
     @Inject(ACTIVATE_AGENT_CONFIG_USE_CASE)
     private readonly activateAgentConfig: ActivateAgentConfigUseCase,
+    @Inject(AGENT_DEFAULT_MODEL)
+    private readonly defaultModel: string,
   ) {}
 
   @Post()
@@ -81,10 +84,10 @@ export class AgentsController {
       description: input.description,
       instructions: input.instructions,
       status: input.status,
-      config: normalizeAgentConfigData(input.config ?? {}),
+      config: normalizeAgentConfigData(input.config ?? {}, this.defaultModel),
     });
 
-    return presentAgent(agent, true);
+    return presentAgent(agent, true, this.defaultModel);
   }
 
   @Get()
@@ -100,7 +103,7 @@ export class AgentsController {
   async get(@Param('id', { schema: uuidSchema }) id: string) {
     const agent = await this.getAgent.execute(id);
 
-    return presentAgent(agent, true);
+    return presentAgent(agent, true, this.defaultModel);
   }
 
   @Patch(':id')
@@ -110,7 +113,7 @@ export class AgentsController {
   ) {
     const agent = await this.updateAgent.execute(id, input);
 
-    return presentAgent(agent, true);
+    return presentAgent(agent, true, this.defaultModel);
   }
 
   @Delete(':id')
@@ -126,10 +129,10 @@ export class AgentsController {
   ) {
     const config = await this.createAgentConfig.execute(
       id,
-      normalizeAgentConfigData(input),
+      normalizeAgentConfigData(input, this.defaultModel),
     );
 
-    return presentConfig(config);
+    return presentConfig(config, this.defaultModel);
   }
 
   @Get(':id/configs')
@@ -143,7 +146,9 @@ export class AgentsController {
       query.pageSize,
     );
 
-    return presentPaginated(result, query.page, query.pageSize, presentConfig);
+    return presentPaginated(result, query.page, query.pageSize, (config) =>
+      presentConfig(config, this.defaultModel),
+    );
   }
 
   @Post(':id/configs/:configId/activate')
@@ -154,6 +159,6 @@ export class AgentsController {
   ) {
     const config = await this.activateAgentConfig.execute(id, configId);
 
-    return presentConfig(config);
+    return presentConfig(config, this.defaultModel);
   }
 }

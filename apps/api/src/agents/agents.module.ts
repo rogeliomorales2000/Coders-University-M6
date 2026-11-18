@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { resolveDefaultModel } from '../config/model-defaults.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import {
   ActivateAgentConfigUseCase,
@@ -14,6 +15,7 @@ import {
 } from './application/use-cases/agent.use-cases.js';
 import {
   ACTIVATE_AGENT_CONFIG_USE_CASE,
+  AGENT_DEFAULT_MODEL,
   CREATE_AGENT_CONFIG_USE_CASE,
   CREATE_AGENT_USE_CASE,
   DELETE_AGENT_USE_CASE,
@@ -31,6 +33,10 @@ import { AgentsController } from './interface/http/agents.controller.js';
   controllers: [AgentsController],
   providers: [
     { provide: AGENT_REPOSITORY, useClass: PrismaAgentRepository },
+    {
+      provide: AGENT_DEFAULT_MODEL,
+      useFactory: resolveDefaultModel,
+    },
     {
       provide: CREATE_AGENT_USE_CASE,
       useFactory: (repository: PrismaAgentRepository) =>

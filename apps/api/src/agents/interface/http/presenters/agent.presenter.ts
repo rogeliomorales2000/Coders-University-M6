@@ -1,3 +1,4 @@
+import { resolveDefaultModel } from '../../../../config/model-defaults.js';
 import type {
   AgentConfigRecord,
   AgentRecord,
@@ -12,7 +13,7 @@ export interface PageMeta {
   totalPages: number;
 }
 
-export function presentConfig(config: AgentConfigRecord) {
+export function presentConfig(config: AgentConfigRecord, defaultModel: string) {
   return {
     id: config.id,
     agentId: config.agentId,
@@ -21,7 +22,7 @@ export function presentConfig(config: AgentConfigRecord) {
     triggerType: config.triggerType,
     cronExpression: config.cronExpression,
     timezone: config.timezone,
-    model: config.model,
+    model: config.model?.trim() || defaultModel,
     temperature: config.temperature,
     maxTokens: config.maxTokens,
     settings: config.settings,
@@ -33,6 +34,7 @@ export function presentConfig(config: AgentConfigRecord) {
 export function presentAgent(
   agent: AgentRecord | AgentSummaryRecord,
   includeInstructions = false,
+  defaultModel: string = resolveDefaultModel(),
 ) {
   return {
     id: agent.id,
@@ -42,7 +44,9 @@ export function presentAgent(
       ? { instructions: agent.instructions }
       : {}),
     status: agent.status,
-    activeConfig: agent.activeConfig ? presentConfig(agent.activeConfig) : null,
+    activeConfig: agent.activeConfig
+      ? presentConfig(agent.activeConfig, defaultModel)
+      : null,
     createdAt: agent.createdAt.toISOString(),
     updatedAt: agent.updatedAt.toISOString(),
   };

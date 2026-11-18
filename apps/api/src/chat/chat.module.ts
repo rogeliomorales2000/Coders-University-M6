@@ -4,6 +4,7 @@ import {
   AGENT_REPOSITORY,
   type AgentRepository,
 } from '../agents/domain/agent.repository.js';
+import { resolveDefaultModel } from '../config/model-defaults.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import type { ChatModelPort } from './domain/chat.js';
 import type { ConversationRepository } from './domain/conversation.repository.js';
@@ -41,8 +42,7 @@ import { ConversationsController } from './interface/http/conversations.controll
     { provide: CHAT_MODEL_PORT, useClass: LangChainOllamaChatModel },
     {
       provide: CHAT_MODEL_FALLBACK,
-      useFactory: () =>
-        process.env.OLLAMA_MODEL ?? 'qwen3:4b-instruct-2507-q4_K_M',
+      useFactory: resolveDefaultModel,
     },
     {
       provide: LIST_CONVERSATIONS_USE_CASE,

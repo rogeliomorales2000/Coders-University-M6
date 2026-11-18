@@ -35,12 +35,13 @@ export interface AgentRepository {
 
 export function normalizeAgentConfigData(
   input: Partial<AgentConfigData>,
+  defaultModel: string,
 ): AgentConfigData {
   return {
     triggerType: input.triggerType ?? 'MANUAL',
     cronExpression: input.cronExpression ?? null,
     timezone: input.timezone ?? 'UTC',
-    model: input.model ?? null,
+    model: input.model?.trim() || defaultModel,
     temperature: input.temperature ?? null,
     maxTokens: input.maxTokens ?? null,
     settings: input.settings ?? null,
