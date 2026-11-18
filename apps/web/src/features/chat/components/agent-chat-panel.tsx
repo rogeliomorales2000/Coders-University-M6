@@ -453,6 +453,7 @@ export function AgentChatPanel({ agent }: AgentChatPanelProps) {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const conversationId = searchParams.get("conversation");
+  const startRequested = searchParams.get("start") === "1";
   const [draft, setDraft] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [streamState, setStreamState] = useState<StreamState | null>(null);
@@ -482,6 +483,35 @@ export function AgentChatPanel({ agent }: AgentChatPanelProps) {
   }, [conversationId, conversationsQuery.data, searchParams, setSearchParams]);
 
   useEffect(() => {
+    if (!startRequested || !chatEnabled || conversationId) return;
+    if (conversationsQuery.isLoading || createConversation.isPending) return;
+    if (conversations.length > 0) return;
+
+    const next = new URLSearchParams(searchParams);
+    next.delete("start");
+    setSearchParams(next, { replace: true });
+
+    createConversation
+      .mutateAsync({ agentId: agent.id })
+      .then((conversation) => {
+        const withConversation = new URLSearchParams(next);
+        withConversation.set("conversation", conversation.id);
+        setSearchParams(withConversation, { replace: true });
+      })
+      .catch((error: unknown) => setActionError(apiErrorMessage(error)));
+  }, [
+    startRequested,
+    chatEnabled,
+    conversationId,
+    conversationsQuery.isLoading,
+    createConversation,
+    conversations.length,
+    agent.id,
+    searchParams,
+    setSearchParams,
+  ]);
+
+  useEffect(() => {
     bottomRef.current?.scrollIntoView?.({ block: "end", behavior: "smooth" });
   }, [conversationId, conversationQuery.data, streamState?.assistantContent]);
 
@@ -497,6 +527,7 @@ export function AgentChatPanel({ agent }: AgentChatPanelProps) {
     const next = new URLSearchParams(searchParams);
     if (id) next.set("conversation", id);
     else next.delete("conversation");
+    next.delete("start");
     setSearchParams(next, { replace: true });
   }
 

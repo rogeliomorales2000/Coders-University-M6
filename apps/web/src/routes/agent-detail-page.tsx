@@ -2,6 +2,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   ArrowLeft,
   Layers,
+  MessageSquare,
   Pencil,
   Plus,
   RefreshCw,
@@ -298,6 +299,12 @@ export function AgentDetailPage() {
         }
         actions={
           <>
+            <Button variant="outline" asChild>
+              <Link to={`/agents/${agent.id}?tab=chat&start=1`}>
+                <MessageSquare />
+                Conversar
+              </Link>
+            </Button>
             <Button variant="outline" asChild>
               <Link to={`/agents/${agent.id}/edit`}>
                 <Pencil />

@@ -4,6 +4,7 @@ import type { AgentConfigInput, TriggerType } from "../api/types";
 import { isValidTimezone } from "./timezone";
 
 export const SETTINGS_MAX_BYTES = 16 * 1024;
+export const DEFAULT_AGENT_MODEL = "qwen3:4b-instruct-2507-q4_K_M";
 
 export interface AgentConfigFormValues {
   triggerType: TriggerType;
@@ -189,7 +190,7 @@ export function createEmptyConfigFormValues(): AgentConfigFormValues {
     triggerType: "MANUAL",
     cronExpression: "",
     timezone: "UTC",
-    model: "",
+    model: DEFAULT_AGENT_MODEL,
     temperature: "",
     maxTokens: "",
     settings: "{}",
@@ -202,7 +203,7 @@ export function createAgentFormDefaults(): AgentCreateFormValues {
     description: "",
     instructions: "",
     status: "ACTIVE",
-    configEnabled: false,
+    configEnabled: true,
     config: createEmptyConfigFormValues(),
   };
 }
@@ -258,3 +259,4 @@ export function toAgentConfigInput(
     settings: settings.ok ? settings.value : null,
   };
 }
+

@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import {
   Copy,
   Layers,
+  MessageSquare,
   MoreHorizontal,
   Pencil,
   Power,
@@ -47,6 +49,7 @@ export function AgentActionsMenu({
   onDelete,
 }: AgentActionsMenuProps) {
   const updateAgent = useUpdateAgent();
+  const navigate = useNavigate();
   const [pauseOpen, setPauseOpen] = useState(false);
 
   function applyStatus(status: "ACTIVE" | "INACTIVE") {
@@ -81,6 +84,13 @@ export function AgentActionsMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuItem
+            onSelect={() => navigate(`/agents/${agent.id}?tab=chat&start=1`)}
+          >
+            <MessageSquare aria-hidden="true" />
+            Conversar
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           {onEdit ? (
             <DropdownMenuItem onSelect={onEdit}>
               <Pencil aria-hidden="true" />
@@ -147,3 +157,4 @@ export function AgentActionsMenu({
     </>
   );
 }
+

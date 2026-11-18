@@ -87,10 +87,12 @@ describe("AgentForm (criação)", () => {
       "Executar a rotina diária.",
     );
 
-    await user.click(screen.getByRole("switch", { name: "Incluir" }));
+    expect(screen.getByRole("switch", { name: "Incluir" })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: "Cron" }));
     await user.type(screen.getByLabelText("Expressão cron"), "0 9 * * 1-5");
-    await user.type(screen.getByLabelText("Modelo"), "gpt-4o-mini");
+    const modelInput = screen.getByLabelText("Modelo");
+    await user.clear(modelInput);
+    await user.type(modelInput, "gpt-4o-mini");
     await user.type(screen.getByLabelText("Temperatura"), "0,2");
     await user.type(screen.getByLabelText("Máximo de tokens"), "1200");
 

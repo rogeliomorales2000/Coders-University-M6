@@ -298,7 +298,7 @@ export function AgentForm({ mode, agent, onSuccess }: AgentFormProps) {
             <div>
               {sectionTitle(
                 "Configuração inicial",
-                "Opcional. Sem configuração, a API cria uma versão manual em UTC.",
+                "Já vem com o modelo padrão do sistema. Ajuste se necessário.",
               )}
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -322,8 +322,8 @@ export function AgentForm({ mode, agent, onSuccess }: AgentFormProps) {
             />
           ) : (
             <p className="rounded-md border border-dashed border-border px-3 py-4 text-[12px] text-muted-foreground">
-              A configuração inicial fica como gatilho manual, fuso UTC e sem
-              modelo. Você pode criar uma nova versão depois.
+              A API cria uma versão manual em UTC usando o modelo padrão do
+              sistema. Você pode criar uma nova versão depois.
             </p>
           )}
         </section>

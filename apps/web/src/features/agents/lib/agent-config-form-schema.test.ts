@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_AGENT_MODEL,
   agentCreateFormSchema,
   agentConfigFormSchema,
   createEmptyConfigFormValues,
@@ -147,15 +148,21 @@ describe("agentConfigFormSchema", () => {
 });
 
 describe("toAgentConfigInput", () => {
-  it("converte campos vazios em null", () => {
+  it("usa o modelo padrão e converte os demais campos vazios em null", () => {
     expect(toAgentConfigInput(configValues())).toEqual({
       triggerType: "MANUAL",
       cronExpression: null,
       timezone: "UTC",
-      model: null,
+      model: DEFAULT_AGENT_MODEL,
       temperature: null,
       maxTokens: null,
       settings: {},
+    });
+  });
+
+  it("envia model null quando o campo é esvaziado explicitamente", () => {
+    expect(toAgentConfigInput(configValues({ model: "" }))).toMatchObject({
+      model: null,
     });
   });
 

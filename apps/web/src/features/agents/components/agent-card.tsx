@@ -1,4 +1,6 @@
 import { Link } from "react-router";
+import { MessageSquare } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { formatDateTime, formatRelativeTime } from "@/lib/format";
 import type { AgentSummary } from "../api/types";
 import { AgentActionsMenu } from "./agent-actions-menu";
@@ -43,6 +45,13 @@ export function AgentCard({ agent, onDuplicate, onDelete }: AgentCardProps) {
           />
         </span>
       </div>
+
+      <Button variant="outline" size="sm" className="mt-3 w-full" asChild>
+        <Link to={`/agents/${agent.id}?tab=chat&start=1`}>
+          <MessageSquare />
+          Conversar
+        </Link>
+      </Button>
 
       <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-border/70 pt-3 text-[11px]">
         <div className="min-w-0">

@@ -23,6 +23,7 @@ import { formatBytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { AgentConfigFormValues } from "../lib/agent-config-form-schema";
 import {
+  DEFAULT_AGENT_MODEL,
   SETTINGS_MAX_BYTES,
   settingsByteLength,
 } from "../lib/agent-config-form-schema";
@@ -133,10 +134,14 @@ export function AgentConfigFields({
             id={`${idPrefix}-model`}
             value={values.model}
             onChange={(event) => onChange("model", event.target.value)}
-            placeholder="gpt-4o-mini"
+            placeholder={DEFAULT_AGENT_MODEL}
             className="font-mono"
             aria-invalid={Boolean(errors?.model)}
           />
+          <FieldDescription>
+            Modelo do Ollama. Deixe vazio para usar o padrão do sistema
+            ({DEFAULT_AGENT_MODEL}).
+          </FieldDescription>
           <FieldError errors={[errors?.model]} />
         </Field>
       </div>
