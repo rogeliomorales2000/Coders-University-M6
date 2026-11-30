@@ -4,7 +4,7 @@ import type { AgentConfigInput, TriggerType } from "../api/types";
 import { isValidTimezone } from "./timezone";
 
 export const SETTINGS_MAX_BYTES = 16 * 1024;
-export const DEFAULT_AGENT_MODEL = "qwen3:4b-instruct-2507-q4_K_M";
+export const DEFAULT_AGENT_MODEL = "llama3.2";
 
 export interface AgentConfigFormValues {
   triggerType: TriggerType;
@@ -13,6 +13,7 @@ export interface AgentConfigFormValues {
   model: string;
   temperature: string;
   maxTokens: string;
+  requireApproval: boolean;
   settings: string;
 }
 
@@ -88,6 +89,7 @@ const configFieldsSchema = z.object({
   model: z.string().trim().max(120, "O modelo deve ter até 120 caracteres."),
   temperature: z.string(),
   maxTokens: z.string(),
+  requireApproval: z.boolean(),
   settings: z.string(),
 });
 
@@ -190,9 +192,10 @@ export function createEmptyConfigFormValues(): AgentConfigFormValues {
     triggerType: "MANUAL",
     cronExpression: "",
     timezone: "UTC",
-    model: DEFAULT_AGENT_MODEL,
+    model: "",
     temperature: "",
     maxTokens: "",
+    requireApproval: false,
     settings: "{}",
   };
 }
@@ -216,6 +219,7 @@ export function configToFormValues(
     model: string | null;
     temperature: number | null;
     maxTokens: number | null;
+    requireApproval?: boolean;
     settings: Record<string, unknown> | null;
   } | null,
 ): AgentConfigFormValues {
@@ -231,6 +235,7 @@ export function configToFormValues(
         ? ""
         : String(config.temperature).replace(".", ","),
     maxTokens: config.maxTokens === null ? "" : String(config.maxTokens),
+    requireApproval: config.requireApproval ?? false,
     settings:
       config.settings === null
         ? "{}"
@@ -256,7 +261,7 @@ export function toAgentConfigInput(
     temperature:
       temperature === null || Number.isNaN(temperature) ? null : temperature,
     maxTokens: maxTokens === null || Number.isNaN(maxTokens) ? null : maxTokens,
+    requireApproval: values.requireApproval,
     settings: settings.ok ? settings.value : null,
   };
 }
-

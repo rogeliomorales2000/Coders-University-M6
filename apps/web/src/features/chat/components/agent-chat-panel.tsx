@@ -1,4 +1,5 @@
 import {
+  Check,
   MessageSquare,
   MessagesSquare,
   Plus,
@@ -7,6 +8,7 @@ import {
   Square,
   Trash2,
   TriangleAlert,
+  X,
 } from "lucide-react";
 import {
   useEffect,
@@ -48,6 +50,22 @@ import { formatDateTime, formatRelativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { streamAgentMessage } from "../api/chat.api";
 import {
+  approveAgentActionApproval,
+  denyAgentActionApproval,
+  listPendingAgentActionApprovals,
+  type AgentActionApproval,
+} from "../api/action-approvals.api";
+import {
+  describeActionApproval,
+  summarizeActionResult,
+} from "../lib/action-approvals";
+import {
+  approveOsCommandApproval,
+  denyOsCommandApproval,
+  listPendingOsCommandApprovals,
+  type OsCommandApproval,
+} from "../api/os-commands.api";
+import {
   chatKeys,
   useConversation,
   useConversations,
@@ -72,6 +90,19 @@ interface StreamState {
   assistantMessageId: string | null;
   startedAt: string;
 }
+
+type ResolvedApproval =
+  | { kind: "os"; approval: OsCommandApproval }
+  | { kind: "action"; approval: AgentActionApproval };
+
+const APPROVAL_STATUS_LABEL: Record<string, string> = {
+  PENDING: "Pendente",
+  APPROVED: "Aprovada",
+  DENIED: "Negada",
+  EXECUTED: "Executada",
+  FAILED: "Falhou",
+  CANCELED: "Cancelada",
+};
 
 interface AgentChatPanelProps {
   agent: AgentDetail;
@@ -459,6 +490,7 @@ export function AgentChatPanel({ agent }: AgentChatPanelProps) {
   const [streamState, setStreamState] = useState<StreamState | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const autoStartRef = useRef(false);
 
   const chatEnabled = canUseChat(agent);
   const conversationsQuery = useConversations(agent.id);
@@ -466,13 +498,54 @@ export function AgentChatPanel({ agent }: AgentChatPanelProps) {
   const createConversation = useCreateConversation();
   const deleteConversation = useDeleteConversation();
 
+  const [pendingApprovals, setPendingApprovals] = useState<OsCommandApproval[]>(
+    [],
+  );
+  const [pendingActionApprovals, setPendingActionApprovals] = useState<
+    AgentActionApproval[]
+  >([]);
+  const [lastResolvedApproval, setLastResolvedApproval] =
+    useState<ResolvedApproval | null>(null);
+  const [loadingApprovals, setLoadingApprovals] = useState(false);
+
   const conversations = conversationsQuery.data?.data ?? [];
   const isStreaming = Boolean(
     streamState && streamState.conversationId === conversationId,
   );
 
   useEffect(() => {
-    if (conversationId) return;
+    if (!conversationId) {
+      setPendingApprovals([]);
+      setPendingActionApprovals([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingApprovals(true);
+    void Promise.allSettled([
+      listPendingOsCommandApprovals(conversationId),
+      listPendingAgentActionApprovals(conversationId),
+    ])
+      .then(([osResult, actionResult]) => {
+        if (cancelled) return;
+        setPendingApprovals(
+          osResult.status === "fulfilled" ? (osResult.value.data ?? []) : [],
+        );
+        setPendingActionApprovals(
+          actionResult.status === "fulfilled"
+            ? (actionResult.value.data ?? [])
+            : [],
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingApprovals(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [conversationId, isStreaming]);
+
+  useEffect(() => {
+    if (startRequested || conversationId) return;
 
     const first = conversationsQuery.data?.data[0];
     if (!first) return;
@@ -480,12 +553,24 @@ export function AgentChatPanel({ agent }: AgentChatPanelProps) {
     const next = new URLSearchParams(searchParams);
     next.set("conversation", first.id);
     setSearchParams(next, { replace: true });
-  }, [conversationId, conversationsQuery.data, searchParams, setSearchParams]);
+  }, [
+    startRequested,
+    conversationId,
+    conversationsQuery.data,
+    searchParams,
+    setSearchParams,
+  ]);
 
   useEffect(() => {
-    if (!startRequested || !chatEnabled || conversationId) return;
+    if (!startRequested) {
+      autoStartRef.current = false;
+      return;
+    }
+    if (!chatEnabled || conversationId) return;
     if (conversationsQuery.isLoading || createConversation.isPending) return;
-    if (conversations.length > 0) return;
+    if (autoStartRef.current) return;
+
+    autoStartRef.current = true;
 
     const next = new URLSearchParams(searchParams);
     next.delete("start");
@@ -498,14 +583,16 @@ export function AgentChatPanel({ agent }: AgentChatPanelProps) {
         withConversation.set("conversation", conversation.id);
         setSearchParams(withConversation, { replace: true });
       })
-      .catch((error: unknown) => setActionError(apiErrorMessage(error)));
+      .catch((error: unknown) => {
+        autoStartRef.current = false;
+        setActionError(apiErrorMessage(error));
+      });
   }, [
     startRequested,
     chatEnabled,
     conversationId,
     conversationsQuery.isLoading,
     createConversation,
-    conversations.length,
     agent.id,
     searchParams,
     setSearchParams,
@@ -751,7 +838,7 @@ export function AgentChatPanel({ agent }: AgentChatPanelProps) {
     remaining >= 0;
 
   return (
-    <section className="overflow-hidden rounded-lg border border-border bg-card">
+    <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-card">
       {!chatEnabled ? (
         <ChatNotice
           action={
@@ -770,9 +857,17 @@ export function AgentChatPanel({ agent }: AgentChatPanelProps) {
         </ChatNotice>
       ) : null}
 
-      <div className="grid min-h-[560px] lg:grid-cols-[280px_minmax(0,1fr)]">
-        <aside className="flex min-h-0 flex-col border-b border-border lg:border-b-0 lg:border-r">
-          <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+      {chatEnabled && agent.activeConfig?.requireApproval ? (
+        <ChatNotice>
+          Modo de aprovação obrigatória ativo: comandos no SO, tools MCP, buscas
+          web e delegações só executam depois que você aprovar cada ação no
+          chat.
+        </ChatNotice>
+      ) : null}
+
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <aside className="flex min-h-0 flex-col border-b border-border lg:w-64 lg:shrink-0 lg:resize-x lg:overflow-hidden lg:border-b-0 lg:border-r xl:w-72">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2">
             <div>
               <h2 className="font-display text-lg leading-tight">Conversas</h2>
               <p className="text-[10px] text-muted-foreground">
@@ -812,8 +907,8 @@ export function AgentChatPanel({ agent }: AgentChatPanelProps) {
           </div>
         </aside>
 
-        <div className="flex min-h-0 flex-col">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
             <div className="min-w-0">
               <h2 className="truncate font-display text-lg leading-tight">
                 {selectedConversation
@@ -826,7 +921,12 @@ export function AgentChatPanel({ agent }: AgentChatPanelProps) {
                   : "Sem configuração ativa"}
               </p>
             </div>
-            {isStreaming ? (
+            {startRequested && createConversation.isPending ? (
+              <span className="flex items-center gap-1.5 text-[11px] text-primary">
+                <Spinner className="size-3" />
+                Preparando conversa
+              </span>
+            ) : isStreaming ? (
               <span className="flex items-center gap-1.5 text-[11px] text-primary">
                 <Spinner className="size-3" />
                 Gerando
@@ -835,7 +935,7 @@ export function AgentChatPanel({ agent }: AgentChatPanelProps) {
           </div>
 
           <div
-            className="min-h-[320px] flex-1 space-y-4 overflow-y-auto p-3 sm:p-4"
+            className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3 sm:p-4"
             role="log"
             aria-live="polite"
             aria-busy={isStreaming}
@@ -897,7 +997,246 @@ export function AgentChatPanel({ agent }: AgentChatPanelProps) {
             <div ref={bottomRef} />
           </div>
 
-          <div className="border-t border-border">
+          {conversationId && pendingApprovals.length > 0 ? (
+            <div className="shrink-0 border-t border-border bg-muted/30 p-3 space-y-2">
+              <p className="text-[11px] font-medium text-muted-foreground">
+                Aprovações pendentes (comandos no SO)
+              </p>
+              {pendingApprovals.map((approval) => (
+                <div
+                  key={approval.id}
+                  className="rounded-lg border border-border bg-background p-3 text-[12px] space-y-2"
+                >
+                  <p className="font-medium text-foreground break-words">
+                    {approval.command}
+                  </p>
+                  {approval.reason ? (
+                    <p className="text-muted-foreground mt-1">
+                      Motivo: {approval.reason}
+                    </p>
+                  ) : null}
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-[11px]"
+                      disabled={loadingApprovals}
+                      onClick={async () => {
+                        try {
+                          const updated = await approveOsCommandApproval(
+                            conversationId,
+                            approval.id,
+                          );
+                          setLastResolvedApproval({
+                            kind: "os",
+                            approval: updated,
+                          });
+                          const res =
+                            await listPendingOsCommandApprovals(conversationId);
+                          setPendingApprovals(res.data ?? []);
+                        } catch (e) {
+                          setActionError(apiErrorMessage(e));
+                        }
+                      }}
+                    >
+                      <Check className="size-3" /> Aprovar
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-[11px]"
+                      disabled={loadingApprovals}
+                      onClick={async () => {
+                        try {
+                          const updated = await denyOsCommandApproval(
+                            conversationId,
+                            approval.id,
+                          );
+                          setLastResolvedApproval({
+                            kind: "os",
+                            approval: updated,
+                          });
+                          const res =
+                            await listPendingOsCommandApprovals(conversationId);
+                          setPendingApprovals(res.data ?? []);
+                        } catch (e) {
+                          setActionError(apiErrorMessage(e));
+                        }
+                      }}
+                    >
+                      <X className="size-3" /> Negar
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          {conversationId && pendingActionApprovals.length > 0 ? (
+            <div className="shrink-0 border-t border-border bg-muted/30 p-3 space-y-2">
+              <p className="text-[11px] font-medium text-muted-foreground">
+                Aprovações pendentes (ações do agente)
+              </p>
+              {pendingActionApprovals.map((approval) => {
+                const description = describeActionApproval(approval);
+                return (
+                  <div
+                    key={approval.id}
+                    className="rounded-lg border border-border bg-background p-3 text-[12px] space-y-2"
+                  >
+                    <p className="font-medium text-foreground break-words">
+                      {description.label}
+                    </p>
+                    <pre className="max-h-28 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-muted-foreground">
+                      {description.detail}
+                    </pre>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-[11px]"
+                        disabled={loadingApprovals}
+                        onClick={async () => {
+                          try {
+                            const updated = await approveAgentActionApproval(
+                              conversationId,
+                              approval.id,
+                            );
+                            setLastResolvedApproval({
+                              kind: "action",
+                              approval: updated,
+                            });
+                            const res =
+                              await listPendingAgentActionApprovals(
+                                conversationId,
+                              );
+                            setPendingActionApprovals(res.data ?? []);
+                          } catch (e) {
+                            setActionError(apiErrorMessage(e));
+                          }
+                        }}
+                      >
+                        <Check className="size-3" /> Aprovar
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-[11px]"
+                        disabled={loadingApprovals}
+                        onClick={async () => {
+                          try {
+                            const updated = await denyAgentActionApproval(
+                              conversationId,
+                              approval.id,
+                            );
+                            setLastResolvedApproval({
+                              kind: "action",
+                              approval: updated,
+                            });
+                            const res =
+                              await listPendingAgentActionApprovals(
+                                conversationId,
+                              );
+                            setPendingActionApprovals(res.data ?? []);
+                          } catch (e) {
+                            setActionError(apiErrorMessage(e));
+                          }
+                        }}
+                      >
+                        <X className="size-3" /> Negar
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+
+          {lastResolvedApproval ? (
+            <div className="shrink-0 border-t border-border bg-muted/30 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-medium text-muted-foreground">
+                  Resultado da última aprovação
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 text-[11px]"
+                  onClick={() => setLastResolvedApproval(null)}
+                >
+                  Ocultar
+                </Button>
+              </div>
+              <div className="mt-2 rounded-lg border border-border bg-background p-3 text-[12px] space-y-1">
+                {lastResolvedApproval.kind === "action" ? (
+                  <>
+                    <p className="font-medium break-words">
+                      {
+                        describeActionApproval(lastResolvedApproval.approval)
+                          .label
+                      }{" "}
+                      ·{" "}
+                      {
+                        APPROVAL_STATUS_LABEL[
+                          lastResolvedApproval.approval.status
+                        ]
+                      }
+                    </p>
+                    {lastResolvedApproval.approval.errorMessage ? (
+                      <p className="text-destructive break-words">
+                        {lastResolvedApproval.approval.errorMessage}
+                      </p>
+                    ) : (
+                      <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-muted-foreground">
+                        {summarizeActionResult(
+                          lastResolvedApproval.approval.result,
+                        )}
+                      </pre>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <p className="font-medium break-words">
+                      {lastResolvedApproval.approval.command}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Status:{" "}
+                      {
+                        APPROVAL_STATUS_LABEL[
+                          lastResolvedApproval.approval.status
+                        ]
+                      }
+                      {lastResolvedApproval.approval.exitCode !== null
+                        ? ` · exit ${lastResolvedApproval.approval.exitCode}`
+                        : ""}
+                    </p>
+                    {lastResolvedApproval.approval.stdout ? (
+                      <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-muted-foreground">
+                        {lastResolvedApproval.approval.stdout}
+                      </pre>
+                    ) : null}
+                    {lastResolvedApproval.approval.stderr ? (
+                      <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-destructive">
+                        {lastResolvedApproval.approval.stderr}
+                      </pre>
+                    ) : null}
+                    {lastResolvedApproval.approval.errorMessage ? (
+                      <p className="text-destructive break-words">
+                        {lastResolvedApproval.approval.errorMessage}
+                      </p>
+                    ) : null}
+                  </>
+                )}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="shrink-0 border-t border-border">
             {actionError ? (
               <div
                 className="mx-3 mt-3 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-[12px] text-destructive"

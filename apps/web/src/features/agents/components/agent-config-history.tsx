@@ -145,6 +145,11 @@ export function AgentConfigHistory({ agentId }: AgentConfigHistoryProps) {
                     <span className="font-mono">
                       {config.model ?? "sem modelo"}
                     </span>
+                    {config.requireApproval ? (
+                      <span className="text-primary">
+                        aprovação obrigatória
+                      </span>
+                    ) : null}
                     <time
                       dateTime={config.createdAt}
                       title={formatDateTime(config.createdAt)}

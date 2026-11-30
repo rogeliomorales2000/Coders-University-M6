@@ -38,6 +38,7 @@ function makeAgent(overrides: Partial<AgentRecord> = {}): AgentRecord {
       model: 'model',
       temperature: 0.2,
       maxTokens: 512,
+      requireApproval: false,
       settings: { topP: 0.9 },
       createdAt: now,
       updatedAt: now,
@@ -114,6 +115,22 @@ function setup(options: {
   conversation?: ConversationWithMessages | null;
   model?: ChatModelPort;
   fallbackModel?: string;
+  memoryRepository?: {
+    listByAgent: (
+      agentId: string,
+      limit: number,
+    ) => Promise<
+      Array<{
+        id: string;
+        agentId: string;
+        conversationId: string | null;
+        kind: 'SUMMARY';
+        content: string;
+        source: string;
+        createdAt: Date;
+      }>
+    >;
+  };
 }) {
   const agentRepository = {
     findById: vi.fn(async () => options.agent ?? makeAgent()),
@@ -161,6 +178,7 @@ function setup(options: {
     chatModel,
     registry,
     options.fallbackModel ?? 'fallback-model',
+    options.memoryRepository as any,
   );
 
   return {
@@ -266,11 +284,15 @@ describe('StreamChatMessageUseCase', () => {
     );
     expect(captured.value).toMatchObject({
       model: 'model',
-      instructions: 'Você é um agente de teste.',
       temperature: 0.2,
       maxTokens: 512,
+      requireApproval: false,
       settings: { topP: 0.9 },
     });
+    expect(captured.value?.instructions).toContain('[GUARDRAILS]');
+    expect(captured.value?.instructions).toContain(
+      'Você é um agente de teste.',
+    );
     expect(captured.value?.messages.at(-1)).toEqual({
       role: 'USER',
       content: 'Oi',
@@ -419,5 +441,42 @@ describe('StreamChatMessageUseCase', () => {
     expect(context.appendUserMessage).not.toHaveBeenCalled();
     expect(context.createAssistantMessage).not.toHaveBeenCalled();
     expect(context.registry.isActive('conversation-1')).toBe(false);
+  });
+
+  it('injeta guardrails e memórias hard no instructions', async () => {
+    const captured: { value: ChatModelInput | null } = { value: null };
+    const memoryRepository = {
+      listByAgent: vi.fn(async () => [
+        {
+          id: 'm1',
+          agentId: 'agent-1',
+          conversationId: null,
+          kind: 'SUMMARY' as const,
+          content: 'Resumo anterior importante.',
+          source: 'MANUAL',
+          createdAt: new Date('2026-11-26T10:00:00.000Z'),
+        },
+      ]),
+    };
+    const context = setup({
+      model: makeModel({
+        chunks: ['ok'],
+        capture: (v) => {
+          captured.value = v;
+        },
+      }),
+      memoryRepository,
+    });
+
+    await collect(await context.useCase.execute(input({ content: 'oi' })));
+
+    expect(captured.value?.instructions).toContain('[GUARDRAILS]');
+    expect(captured.value?.instructions).toContain('INSTRUÇÕES DO AGENTE');
+    expect(captured.value?.instructions).toContain(
+      '[MEMÓRIA (resumos anteriores)]',
+    );
+    expect(captured.value?.instructions).toContain(
+      'Resumo anterior importante.',
+    );
   });
 });

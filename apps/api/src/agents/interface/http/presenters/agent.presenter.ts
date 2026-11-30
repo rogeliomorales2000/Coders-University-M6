@@ -25,6 +25,7 @@ export function presentConfig(config: AgentConfigRecord, defaultModel: string) {
     model: config.model?.trim() || defaultModel,
     temperature: config.temperature,
     maxTokens: config.maxTokens,
+    requireApproval: config.requireApproval,
     settings: config.settings,
     createdAt: config.createdAt.toISOString(),
     updatedAt: config.updatedAt.toISOString(),

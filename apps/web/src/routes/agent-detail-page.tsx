@@ -328,7 +328,11 @@ export function AgentDetailPage() {
         }
       />
 
-      <Tabs value={activeTab} onValueChange={setTab}>
+      <Tabs
+        value={activeTab}
+        onValueChange={setTab}
+        className="flex-1 h-full flex flex-col"
+      >
         <TabsList
           variant="line"
           className="w-full justify-start gap-1 overflow-x-auto border-b border-border bg-transparent p-0"
@@ -457,7 +461,7 @@ export function AgentDetailPage() {
 
         <TabsContent
           value="chat"
-          className="animate-in pt-5 duration-100 fade-in-0"
+          className="animate-in pt-5 duration-100 fade-in-0 flex-1 h-full flex flex-col"
         >
           <AgentChatPanel agent={agent} />
         </TabsContent>

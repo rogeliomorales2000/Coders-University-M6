@@ -163,6 +163,7 @@ export function useDuplicateAgent() {
             model: agent.activeConfig.model,
             temperature: agent.activeConfig.temperature,
             maxTokens: agent.activeConfig.maxTokens,
+            requireApproval: agent.activeConfig.requireApproval ?? false,
             settings: agent.activeConfig.settings,
           }
         : undefined;

@@ -12,6 +12,7 @@ export interface AgentConfig {
   model: string | null;
   temperature: number | null;
   maxTokens: number | null;
+  requireApproval?: boolean;
   settings: Record<string, unknown> | null;
   createdAt: string;
   updatedAt: string;
@@ -64,6 +65,7 @@ export interface AgentConfigInput {
   model: string | null;
   temperature: number | null;
   maxTokens: number | null;
+  requireApproval: boolean;
   settings: Record<string, unknown> | null;
 }
 

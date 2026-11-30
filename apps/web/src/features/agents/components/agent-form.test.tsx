@@ -90,9 +90,8 @@ describe("AgentForm (criação)", () => {
     expect(screen.getByRole("switch", { name: "Incluir" })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: "Cron" }));
     await user.type(screen.getByLabelText("Expressão cron"), "0 9 * * 1-5");
-    const modelInput = screen.getByLabelText("Modelo");
-    await user.clear(modelInput);
-    await user.type(modelInput, "gpt-4o-mini");
+    await user.click(screen.getByLabelText("Modelo"));
+    await user.click(await screen.findByRole("option", { name: "llama3.2" }));
     await user.type(screen.getByLabelText("Temperatura"), "0,2");
     await user.type(screen.getByLabelText("Máximo de tokens"), "1200");
 
@@ -104,7 +103,7 @@ describe("AgentForm (criação)", () => {
     expect(created.activeConfig).toMatchObject({
       triggerType: "CRON",
       cronExpression: "0 9 * * 1-5",
-      model: "gpt-4o-mini",
+      model: "llama3.2",
       temperature: 0.2,
       maxTokens: 1200,
     });

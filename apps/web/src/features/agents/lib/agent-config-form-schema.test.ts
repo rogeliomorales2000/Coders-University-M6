@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_AGENT_MODEL,
   agentCreateFormSchema,
   agentConfigFormSchema,
+  configToFormValues,
   createEmptyConfigFormValues,
   isValidCronExpression,
   parseSettings,
@@ -153,9 +153,10 @@ describe("toAgentConfigInput", () => {
       triggerType: "MANUAL",
       cronExpression: null,
       timezone: "UTC",
-      model: DEFAULT_AGENT_MODEL,
+      model: null,
       temperature: null,
       maxTokens: null,
+      requireApproval: false,
       settings: {},
     });
   });
@@ -186,6 +187,7 @@ describe("toAgentConfigInput", () => {
       model: "gpt-4o",
       temperature: 0.2,
       maxTokens: 1200,
+      requireApproval: false,
       settings: { topP: 0.9 },
     });
   });
@@ -196,6 +198,48 @@ describe("toAgentConfigInput", () => {
         configValues({ triggerType: "MANUAL", cronExpression: "0 9 * * *" }),
       ).cronExpression,
     ).toBeNull();
+  });
+});
+
+describe("approval mode", () => {
+  it("inicia com aprovação desativada", () => {
+    expect(createEmptyConfigFormValues().requireApproval).toBe(false);
+  });
+
+  it("mapeia o valor persistido para o formulário", () => {
+    expect(
+      configToFormValues({
+        triggerType: "MANUAL",
+        cronExpression: null,
+        timezone: "UTC",
+        model: "llama3.2",
+        temperature: null,
+        maxTokens: null,
+        requireApproval: true,
+        settings: null,
+      }).requireApproval,
+    ).toBe(true);
+  });
+
+  it("trata configurações antigas sem o campo como desativado", () => {
+    expect(
+      configToFormValues({
+        triggerType: "MANUAL",
+        cronExpression: null,
+        timezone: "UTC",
+        model: null,
+        temperature: null,
+        maxTokens: null,
+        settings: null,
+      }).requireApproval,
+    ).toBe(false);
+  });
+
+  it("serializa o toggle no payload da config", () => {
+    expect(
+      toAgentConfigInput(configValues({ requireApproval: true }))
+        .requireApproval,
+    ).toBe(true);
   });
 });
 

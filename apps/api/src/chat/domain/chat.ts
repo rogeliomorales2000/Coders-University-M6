@@ -49,6 +49,12 @@ export interface ChatModelInput {
   maxTokens: number | null;
   settings: Record<string, unknown> | null;
   signal: AbortSignal;
+  conversationId?: string;
+  agentId?: string;
+  approvalAgentId?: string;
+  requireApproval?: boolean;
+  delegationDepth?: number;
+  maxDelegationDepth?: number;
 }
 
 export const CHAT_MODEL_PORT = Symbol('CHAT_MODEL_PORT');
@@ -56,6 +62,7 @@ export const CHAT_MODEL_PORT = Symbol('CHAT_MODEL_PORT');
 export interface ChatModelPort {
   listModels(): Promise<string[]>;
   stream(input: ChatModelInput): AsyncIterable<string>;
+  streamWithTools?(input: ChatModelInput): AsyncIterable<string>;
 }
 
 export type ChatStreamEvent =

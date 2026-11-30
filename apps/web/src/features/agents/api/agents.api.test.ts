@@ -87,6 +87,7 @@ describe("agents.api", () => {
         model: "gpt-4o-mini",
         temperature: 0.2,
         maxTokens: 1200,
+        requireApproval: false,
         settings: { topP: 0.9 },
       },
     });
@@ -132,6 +133,7 @@ describe("agents.api", () => {
       model: "gpt-4o",
       temperature: 0.1,
       maxTokens: 1000,
+      requireApproval: false,
       settings: null,
     });
 

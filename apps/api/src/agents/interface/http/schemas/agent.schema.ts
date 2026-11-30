@@ -64,6 +64,7 @@ export const agentConfigSchema = z
       .max(1_000_000, 'O máximo de tokens deve ser no máximo 1.000.000.')
       .nullish()
       .transform((value) => value ?? null),
+    requireApproval: z.boolean().default(false),
     settings: z
       .record(z.string(), z.unknown())
       .refine(
@@ -166,6 +167,28 @@ export const listConfigsSchema = z
   })
   .strict();
 
+export const createAgentMemorySchema = z
+  .object({
+    content: z
+      .string()
+      .trim()
+      .min(1, 'Informe o conteúdo da memória.')
+      .max(4000, 'O conteúdo deve ter no máximo 4000 caracteres.'),
+    conversationId: z
+      .string()
+      .uuid('Informe um UUID válido.')
+      .nullable()
+      .optional(),
+    source: z.string().trim().max(60).optional(),
+  })
+  .strict();
+
+export const listAgentMemoriesQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(50).default(10),
+  })
+  .strict();
+
 export const uuidSchema = z.string().uuid('Informe um UUID válido.');
 
 export type CreateAgentInput = z.infer<typeof createAgentSchema>;
@@ -173,3 +196,7 @@ export type UpdateAgentInput = z.infer<typeof updateAgentSchema>;
 export type ListAgentsInput = z.infer<typeof listAgentsSchema>;
 export type ListConfigsInput = z.infer<typeof listConfigsSchema>;
 export type AgentConfigInput = z.infer<typeof agentConfigSchema>;
+export type CreateAgentMemoryInput = z.infer<typeof createAgentMemorySchema>;
+export type ListAgentMemoriesQuery = z.infer<
+  typeof listAgentMemoriesQuerySchema
+>;

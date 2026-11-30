@@ -9,9 +9,9 @@ import { AgentDetailPage } from "./agent-detail-page";
 const triageId = "0a000000-0000-4000-8000-000000000001";
 const auditorId = "0a000000-0000-4000-8000-000000000003";
 
-function renderChat(agentId = triageId) {
+function renderChat(agentId = triageId, search = "?tab=chat") {
   return renderWithRouter(<div />, {
-    route: `/agents/${agentId}?tab=chat`,
+    route: `/agents/${agentId}${search}`,
     routes: [
       { path: "/agents/:id", element: <AgentDetailPage /> },
       { path: "/agents", element: <div>Lista de agentes</div> },
@@ -84,6 +84,17 @@ describe("AgentChatPanel", () => {
     expect(
       await screen.findByRole("heading", { name: "Plano de ação" }),
     ).toBeInTheDocument();
+  });
+
+  it("cria automaticamente uma conversa ao abrir o chat com start=1", async () => {
+    renderChat(triageId, "?tab=chat&start=1");
+
+    expect(
+      await screen.findByRole("heading", { name: "Nova conversa" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Triagem do chamado #4821" }),
+    ).not.toBeInTheDocument();
   });
 
   it("exclui uma conversa e limpa a seleção", async () => {

@@ -29,6 +29,21 @@ import {
   presentMockConversation,
   resetMockChatStore,
 } from "./chat-store";
+import type {
+  CreateMcpServerInput,
+  UpdateMcpServerInput,
+} from "@/features/mcp/api/types";
+import {
+  createMockMcpServer,
+  deleteMockMcpServer,
+  findMockMcpServerByName,
+  getMockMcpServer,
+  listMockMcpServers,
+  presentMockMcpServer,
+  resetMockMcpStore,
+  testMockMcpServer,
+  updateMockMcpServer,
+} from "./mcp-store";
 
 const MAX_SETTINGS_BYTES = 16 * 1024;
 const isTest = import.meta.env.MODE === "test";
@@ -81,7 +96,7 @@ function chatConflict(message: string) {
   );
 }
 
-const MOCK_CHAT_MODEL = "qwen3:4b-instruct-2507-q4_K_M";
+const MOCK_CHAT_MODEL = "llama3.2";
 
 function mockAssistantReply(content: string) {
   const quoted = content.replace(/\n/g, "\n> ");
@@ -327,6 +342,8 @@ function parseConfig(value: unknown): ParsedConfig {
     }
   }
 
+  const requireApproval = body.requireApproval === true;
+
   if (errors.length > 0) return { errors };
 
   return {
@@ -337,10 +354,142 @@ function parseConfig(value: unknown): ParsedConfig {
       model,
       temperature,
       maxTokens,
+      requireApproval,
       settings,
     },
     errors: [],
   };
+}
+
+function isMcpTransport(value: unknown): value is "SSE" | "STREAMABLE_HTTP" {
+  return value === "SSE" || value === "STREAMABLE_HTTP";
+}
+
+function parseMcpCredentials(
+  value: unknown,
+): CreateMcpServerInput["credentials"] | "****" | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (value === "****") return "****";
+
+  const record = unknownRecord(value);
+  if (!record) return undefined;
+
+  const token = record.authorizationToken;
+  const headersValue = record.headers;
+  const headers: Record<string, string> = {};
+
+  if (headersValue !== undefined && headersValue !== null) {
+    const rawHeaders = unknownRecord(headersValue);
+    if (!rawHeaders) return undefined;
+
+    for (const [key, headerValue] of Object.entries(rawHeaders)) {
+      if (typeof headerValue !== "string") return undefined;
+      headers[key] = headerValue;
+    }
+  }
+
+  if (token !== undefined && token !== null && typeof token !== "string") {
+    return undefined;
+  }
+
+  return {
+    authorizationToken: token ?? null,
+    headers,
+  };
+}
+
+interface ParsedMcpFields {
+  values: Partial<CreateMcpServerInput> & {
+    credentials?: UpdateMcpServerInput["credentials"];
+  };
+  errors: string[];
+  nameConflict: boolean;
+}
+
+function parseMcpFields(
+  body: Record<string, unknown>,
+  options: { partial: boolean; ignoreId?: string },
+): ParsedMcpFields {
+  const errors: string[] = [];
+  const values: ParsedMcpFields["values"] = {};
+  let nameConflict = false;
+  const has = (key: string) => Object.prototype.hasOwnProperty.call(body, key);
+
+  if (!options.partial || has("name")) {
+    if (typeof body.name !== "string" || !body.name.trim()) {
+      errors.push("name should not be empty");
+    } else {
+      const name = body.name.trim();
+      if (name.length > 120) {
+        errors.push("name must be shorter than or equal to 120 characters");
+      } else {
+        const existing = findMockMcpServerByName(name);
+        if (existing && existing.id !== options.ignoreId) {
+          nameConflict = true;
+          errors.push("Já existe um servidor MCP com esse nome.");
+        } else {
+          values.name = name;
+        }
+      }
+    }
+  }
+
+  if (!options.partial || has("description")) {
+    if (
+      body.description === undefined ||
+      body.description === null ||
+      body.description === ""
+    ) {
+      values.description = null;
+    } else if (typeof body.description !== "string") {
+      errors.push("description must be a string or null");
+    } else if (body.description.length > 2000) {
+      errors.push(
+        "description must be shorter than or equal to 2000 characters",
+      );
+    } else {
+      values.description = body.description;
+    }
+  }
+
+  if (!options.partial || has("transport")) {
+    if (!isMcpTransport(body.transport)) {
+      errors.push(
+        "transport must be one of the following values: SSE, STREAMABLE_HTTP",
+      );
+    } else {
+      values.transport = body.transport;
+    }
+  }
+
+  if (!options.partial || has("url")) {
+    if (typeof body.url !== "string" || !body.url.trim()) {
+      errors.push("url should not be empty");
+    } else {
+      try {
+        const parsed = new URL(body.url.trim());
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          errors.push("url must be a valid http or https URL");
+        } else {
+          values.url = parsed.toString();
+        }
+      } catch {
+        errors.push("url must be a valid http or https URL");
+      }
+    }
+  }
+
+  if (has("credentials")) {
+    const credentials = parseMcpCredentials(body.credentials);
+    if (credentials === undefined) {
+      errors.push('credentials must be an object, null or "****"');
+    } else {
+      values.credentials = credentials;
+    }
+  }
+
+  return { values, errors, nameConflict };
 }
 
 export const handlers = [
@@ -710,9 +859,214 @@ export const handlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
+  http.get("*/api/mcp-servers", async () => {
+    await simulateLatency();
+    return HttpResponse.json({ data: listMockMcpServers() });
+  }),
+
+  http.post("*/api/mcp-servers", async ({ request }) => {
+    await simulateLatency();
+    const body = await readBody(request);
+
+    if (!body) {
+      return badRequest(["O corpo da requisição deve ser um objeto JSON."]);
+    }
+
+    const { values, errors, nameConflict } = parseMcpFields(body, {
+      partial: false,
+    });
+
+    if (nameConflict) {
+      return conflict("Já existe um servidor MCP com esse nome.");
+    }
+    if (errors.length > 0) return badRequest(errors);
+
+    const created = createMockMcpServer({
+      name: values.name as string,
+      description: values.description ?? null,
+      transport: values.transport as CreateMcpServerInput["transport"],
+      url: values.url as string,
+      credentials: (values.credentials ??
+        null) as CreateMcpServerInput["credentials"],
+    });
+
+    return HttpResponse.json(presentMockMcpServer(created), { status: 201 });
+  }),
+
+  http.get("*/api/mcp-servers/:id", async ({ params }) => {
+    await simulateLatency();
+    const server = getMockMcpServer(String(params.id));
+    if (!server) {
+      return HttpResponse.json(
+        {
+          statusCode: 404,
+          message: ["Servidor MCP não encontrado."],
+          error: "Not Found",
+        },
+        { status: 404 },
+      );
+    }
+
+    return HttpResponse.json(presentMockMcpServer(server));
+  }),
+
+  http.patch("*/api/mcp-servers/:id", async ({ request, params }) => {
+    await simulateLatency();
+    const body = await readBody(request);
+
+    if (!body || Object.keys(body).length === 0) {
+      return badRequest(["Informe ao menos um campo para atualizar."]);
+    }
+
+    const server = getMockMcpServer(String(params.id));
+    if (!server) {
+      return HttpResponse.json(
+        {
+          statusCode: 404,
+          message: ["Servidor MCP não encontrado."],
+          error: "Not Found",
+        },
+        { status: 404 },
+      );
+    }
+
+    const { values, errors, nameConflict } = parseMcpFields(body, {
+      partial: true,
+      ignoreId: server.id,
+    });
+
+    if (nameConflict) {
+      return conflict("Já existe um servidor MCP com esse nome.");
+    }
+    if (errors.length > 0) return badRequest(errors);
+
+    const updated = updateMockMcpServer(
+      server.id,
+      values as UpdateMcpServerInput,
+    );
+    if (!updated) {
+      return HttpResponse.json(
+        {
+          statusCode: 404,
+          message: ["Servidor MCP não encontrado."],
+          error: "Not Found",
+        },
+        { status: 404 },
+      );
+    }
+
+    return HttpResponse.json(presentMockMcpServer(updated));
+  }),
+
+  http.delete("*/api/mcp-servers/:id", async ({ params }) => {
+    await simulateLatency();
+    if (!deleteMockMcpServer(String(params.id))) {
+      return HttpResponse.json(
+        {
+          statusCode: 404,
+          message: ["Servidor MCP não encontrado."],
+          error: "Not Found",
+        },
+        { status: 404 },
+      );
+    }
+
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.post("*/api/mcp-servers/:id/test", async ({ params }) => {
+    await simulateLatency();
+    const result = testMockMcpServer(String(params.id));
+    if (!result) {
+      return HttpResponse.json(
+        {
+          statusCode: 404,
+          message: ["Servidor MCP não encontrado."],
+          error: "Not Found",
+        },
+        { status: 404 },
+      );
+    }
+
+    return HttpResponse.json(result);
+  }),
+
+  http.get("*/api/models", async () => {
+    await simulateLatency();
+    return HttpResponse.json({
+      data: ["llama3.2", "llama3.1", "qwen2.5:latest"],
+    });
+  }),
+
+  http.post("*/api/rag/ingest/text", async ({ request }) => {
+    await simulateLatency();
+    const body = await readBody(request);
+    const text = typeof body?.text === "string" ? body.text.trim() : "";
+    if (!text) {
+      return badRequest(["O texto é obrigatório."]);
+    }
+    return HttpResponse.json(
+      {
+        documentId: crypto.randomUUID(),
+        status: "COMPLETED",
+        chunksCount: Math.max(1, Math.ceil(text.length / 500)),
+      },
+      { status: 201 },
+    );
+  }),
+
+  http.post("*/api/rag/ingest/files", async () => {
+    await simulateLatency();
+    return HttpResponse.json({
+      results: [
+        {
+          filename: "exemplo.md",
+          status: "COMPLETED",
+          chunksCount: 2,
+          documentId: crypto.randomUUID(),
+        },
+      ],
+    });
+  }),
+
+  http.get("*/api/rag/documents", async () => {
+    await simulateLatency();
+    return HttpResponse.json({ data: [] });
+  }),
+
+  http.get(
+    "*/api/conversations/:conversationId/os-command-approvals",
+    async () => {
+      await simulateLatency();
+      return HttpResponse.json({ data: [] });
+    },
+  ),
+
+  http.get("*/api/conversations/:conversationId/action-approvals", async () => {
+    await simulateLatency();
+    return HttpResponse.json({ data: [] });
+  }),
+
+  http.post(
+    "*/api/conversations/:conversationId/action-approvals/:id/approve",
+    async () => {
+      await simulateLatency();
+      return notFound("Solicitação de aprovação não encontrada.");
+    },
+  ),
+
+  http.post(
+    "*/api/conversations/:conversationId/action-approvals/:id/deny",
+    async () => {
+      await simulateLatency();
+      return notFound("Solicitação de aprovação não encontrada.");
+    },
+  ),
+
   http.post("*/api/mock/reset", async () => {
     resetMockStore();
     resetMockChatStore();
+    resetMockMcpStore();
     return new HttpResponse(null, { status: 204 });
   }),
 ];

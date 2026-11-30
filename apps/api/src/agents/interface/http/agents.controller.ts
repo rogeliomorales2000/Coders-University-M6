@@ -17,6 +17,10 @@ import {
   ListAgentConfigsUseCase,
 } from '../../application/use-cases/agent-config.use-cases.js';
 import {
+  CreateAgentMemoryUseCase,
+  ListAgentMemoriesUseCase,
+} from '../../application/use-cases/agent-memory.use-cases.js';
+import {
   CreateAgentUseCase,
   DeleteAgentUseCase,
   GetAgentUseCase,
@@ -27,10 +31,12 @@ import {
   ACTIVATE_AGENT_CONFIG_USE_CASE,
   AGENT_DEFAULT_MODEL,
   CREATE_AGENT_CONFIG_USE_CASE,
+  CREATE_AGENT_MEMORY_USE_CASE,
   CREATE_AGENT_USE_CASE,
   DELETE_AGENT_USE_CASE,
   GET_AGENT_USE_CASE,
   LIST_AGENT_CONFIGS_USE_CASE,
+  LIST_AGENT_MEMORIES_USE_CASE,
   LIST_AGENTS_USE_CASE,
   UPDATE_AGENT_USE_CASE,
 } from '../../application/use-cases/tokens.js';
@@ -40,15 +46,20 @@ import {
   presentConfig,
   presentPaginated,
 } from './presenters/agent.presenter.js';
+import { presentAgentMemory } from './presenters/agent-memory.presenter.js';
 import {
   agentConfigSchema,
+  createAgentMemorySchema,
   createAgentSchema,
+  listAgentMemoriesQuerySchema,
   listAgentsSchema,
   listConfigsSchema,
   updateAgentSchema,
   uuidSchema,
   type AgentConfigInput,
   type CreateAgentInput,
+  type CreateAgentMemoryInput,
+  type ListAgentMemoriesQuery,
   type ListAgentsInput,
   type ListConfigsInput,
   type UpdateAgentInput,
@@ -73,6 +84,10 @@ export class AgentsController {
     private readonly listAgentConfigs: ListAgentConfigsUseCase,
     @Inject(ACTIVATE_AGENT_CONFIG_USE_CASE)
     private readonly activateAgentConfig: ActivateAgentConfigUseCase,
+    @Inject(CREATE_AGENT_MEMORY_USE_CASE)
+    private readonly createAgentMemory: CreateAgentMemoryUseCase,
+    @Inject(LIST_AGENT_MEMORIES_USE_CASE)
+    private readonly listAgentMemories: ListAgentMemoriesUseCase,
     @Inject(AGENT_DEFAULT_MODEL)
     private readonly defaultModel: string,
   ) {}
@@ -160,5 +175,28 @@ export class AgentsController {
     const config = await this.activateAgentConfig.execute(id, configId);
 
     return presentConfig(config, this.defaultModel);
+  }
+
+  @Post(':id/memories')
+  async createMemory(
+    @Param('id', { schema: uuidSchema }) id: string,
+    @Body({ schema: createAgentMemorySchema }) input: CreateAgentMemoryInput,
+  ) {
+    const memory = await this.createAgentMemory.execute(id, {
+      content: input.content,
+      conversationId: input.conversationId ?? null,
+      source: input.source,
+    });
+    return presentAgentMemory(memory);
+  }
+
+  @Get(':id/memories')
+  async listMemories(
+    @Param('id', { schema: uuidSchema }) id: string,
+    @Query({ schema: listAgentMemoriesQuerySchema })
+    query: ListAgentMemoriesQuery,
+  ) {
+    const memories = await this.listAgentMemories.execute(id, query.limit);
+    return { data: memories.map(presentAgentMemory) };
   }
 }

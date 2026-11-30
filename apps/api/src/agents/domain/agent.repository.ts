@@ -44,6 +44,7 @@ export function normalizeAgentConfigData(
     model: input.model?.trim() || defaultModel,
     temperature: input.temperature ?? null,
     maxTokens: input.maxTokens ?? null,
+    requireApproval: input.requireApproval ?? false,
     settings: input.settings ?? null,
   };
 }

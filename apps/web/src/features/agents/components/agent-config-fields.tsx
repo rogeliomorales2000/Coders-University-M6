@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Switch } from "@/components/ui/switch";
 import { formatBytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { AgentConfigFormValues } from "../lib/agent-config-form-schema";
@@ -29,6 +30,7 @@ import {
 } from "../lib/agent-config-form-schema";
 import { timezoneOptions } from "../lib/timezone";
 import type { TriggerType } from "../api/types";
+import { useOllamaModelsQuery } from "../api/models.queries";
 
 interface AgentConfigFieldsProps {
   values: AgentConfigFormValues;
@@ -47,8 +49,12 @@ export function AgentConfigFields({
   idPrefix = "config",
 }: AgentConfigFieldsProps) {
   const [timezoneOpen, setTimezoneOpen] = useState(false);
+  const [modelOpen, setModelOpen] = useState(false);
   const settingsBytes = settingsByteLength(values.settings);
   const settingsOverLimit = settingsBytes > SETTINGS_MAX_BYTES;
+  const modelsQuery = useOllamaModelsQuery();
+  const availableModels = modelsQuery.data?.data ?? [];
+  const modelValue = values.model || "__default__";
 
   function handleTriggerChange(next: string) {
     if (!next) return;
@@ -99,6 +105,26 @@ export function AgentConfigFields({
         </Field>
       ) : null}
 
+      <Field orientation="horizontal">
+        <FieldContent>
+          <FieldLabel htmlFor={`${idPrefix}-require-approval`}>
+            Exigir aprovação antes de executar ações
+          </FieldLabel>
+          <FieldDescription>
+            Comandos no SO, tools MCP, buscas web e delegações só executam após
+            sua aprovação. Vale para todas as conversas deste agente.
+          </FieldDescription>
+        </FieldContent>
+        <Switch
+          id={`${idPrefix}-require-approval`}
+          checked={values.requireApproval}
+          onCheckedChange={(checked) =>
+            onChange("requireApproval", checked === true)
+          }
+          aria-label="Exigir aprovação antes de executar ações"
+        />
+      </Field>
+
       <div className="grid gap-5 sm:grid-cols-2">
         <Field data-invalid={errors?.timezone ? "true" : undefined}>
           <FieldLabel htmlFor={`${idPrefix}-timezone`}>Fuso horário</FieldLabel>
@@ -130,17 +156,40 @@ export function AgentConfigFields({
 
         <Field data-invalid={errors?.model ? "true" : undefined}>
           <FieldLabel htmlFor={`${idPrefix}-model`}>Modelo</FieldLabel>
-          <Input
-            id={`${idPrefix}-model`}
-            value={values.model}
-            onChange={(event) => onChange("model", event.target.value)}
-            placeholder={DEFAULT_AGENT_MODEL}
-            className="font-mono"
-            aria-invalid={Boolean(errors?.model)}
-          />
+          <Select
+            value={modelValue}
+            onValueChange={(value) =>
+              onChange("model", value === "__default__" ? "" : value)
+            }
+            open={modelOpen}
+            onOpenChange={setModelOpen}
+          >
+            <SelectTrigger
+              id={`${idPrefix}-model`}
+              className="w-full font-mono"
+              aria-invalid={Boolean(errors?.model)}
+            >
+              <SelectValue placeholder="Selecione o modelo" />
+            </SelectTrigger>
+            <SelectContent className="max-h-72">
+              <SelectItem value="__default__">
+                Padrão do sistema ({DEFAULT_AGENT_MODEL})
+              </SelectItem>
+              {values.model &&
+              !availableModels.includes(values.model) &&
+              values.model !== "" ? (
+                <SelectItem value={values.model}>{values.model}</SelectItem>
+              ) : null}
+              {availableModels.map((m) => (
+                <SelectItem key={m} value={m}>
+                  {m}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <FieldDescription>
-            Modelo do Ollama. Deixe vazio para usar o padrão do sistema
-            ({DEFAULT_AGENT_MODEL}).
+            Modelos disponíveis no Ollama. Use "Padrão do sistema" para{" "}
+            {DEFAULT_AGENT_MODEL}.
           </FieldDescription>
           <FieldError errors={[errors?.model]} />
         </Field>

@@ -1,11 +1,20 @@
 import { Module } from '@nestjs/common';
+import { AgentApprovalsModule } from '../agent-approvals/agent-approvals.module.js';
 import { AgentsModule } from '../agents/agents.module.js';
 import {
   AGENT_REPOSITORY,
   type AgentRepository,
 } from '../agents/domain/agent.repository.js';
+import {
+  AGENT_MEMORY_REPOSITORY,
+  type AgentMemoryRepository,
+} from '../agents/domain/agent-memory.repository.js';
 import { resolveDefaultModel } from '../config/model-defaults.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
+import { McpModule } from '../mcp/mcp.module.js';
+import { OsCommandsModule } from '../os-commands/os-commands.module.js';
+import { RagModule } from '../rag/rag.module.js';
+import { RetrieveRagContextUseCase } from '../rag/application/use-cases/retrieve-rag-context.use-case.js';
 import type { ChatModelPort } from './domain/chat.js';
 import type { ConversationRepository } from './domain/conversation.repository.js';
 import {
@@ -29,10 +38,18 @@ import { CONVERSATION_REPOSITORY } from './domain/conversation.repository.js';
 import { LangChainOllamaChatModel } from './infrastructure/langchain-ollama-chat.model.js';
 import { PrismaConversationRepository } from './infrastructure/prisma-conversation.repository.js';
 import { ConversationsController } from './interface/http/conversations.controller.js';
+import { ModelsController } from './interface/http/models.controller.js';
 
 @Module({
-  imports: [PrismaModule, AgentsModule],
-  controllers: [ConversationsController],
+  imports: [
+    PrismaModule,
+    AgentsModule,
+    OsCommandsModule,
+    McpModule,
+    RagModule,
+    AgentApprovalsModule,
+  ],
+  controllers: [ConversationsController, ModelsController],
   providers: [
     ConversationStreamRegistry,
     {
@@ -84,6 +101,8 @@ import { ConversationsController } from './interface/http/conversations.controll
         chatModel: ChatModelPort,
         registry: ConversationStreamRegistry,
         fallbackModel: string,
+        memoryRepo?: AgentMemoryRepository,
+        ragRetriever?: RetrieveRagContextUseCase,
       ) =>
         new StreamChatMessageUseCase(
           agents,
@@ -91,6 +110,8 @@ import { ConversationsController } from './interface/http/conversations.controll
           chatModel,
           registry,
           fallbackModel,
+          memoryRepo,
+          ragRetriever ? (q: string) => ragRetriever.execute(q) : undefined,
         ),
       inject: [
         AGENT_REPOSITORY,
@@ -98,6 +119,8 @@ import { ConversationsController } from './interface/http/conversations.controll
         CHAT_MODEL_PORT,
         ConversationStreamRegistry,
         CHAT_MODEL_FALLBACK,
+        AGENT_MEMORY_REPOSITORY,
+        RetrieveRagContextUseCase,
       ],
     },
   ],

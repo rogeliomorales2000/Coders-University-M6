@@ -13,7 +13,7 @@ if (databaseUrl) {
 }
 
 const describeDb = databaseUrl ? describe : describe.skip;
-const defaultModel = 'qwen3:4b-instruct-2507-q4_K_M';
+const defaultModel = 'llama3.2';
 
 process.env.OLLAMA_MODEL = defaultModel;
 
@@ -93,7 +93,7 @@ describeDb('Agents CRUD (e2e)', () => {
             triggerType: 'CRON',
             cronExpression: '0 9 * * 1-5',
             timezone: 'America/Sao_Paulo',
-            model: 'qwen3:4b-instruct-2507-q4_K_M',
+            model: 'llama3.2',
             temperature: 0.2,
             maxTokens: 2048,
             settings: { topP: 0.9 },
@@ -106,7 +106,7 @@ describeDb('Agents CRUD (e2e)', () => {
       triggerType: 'CRON',
       cronExpression: '0 9 * * 1-5',
       timezone: 'America/Sao_Paulo',
-      model: 'qwen3:4b-instruct-2507-q4_K_M',
+      model: 'llama3.2',
       temperature: 0.2,
       maxTokens: 2048,
       settings: { topP: 0.9 },

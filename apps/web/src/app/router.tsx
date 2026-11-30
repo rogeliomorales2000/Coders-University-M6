@@ -70,6 +70,20 @@ export const router = createBrowserRouter([
         },
       },
       {
+        path: "mcp",
+        lazy: async () => {
+          const { McpListPage } = await import("@/routes/mcp-list-page");
+          return { Component: McpListPage };
+        },
+      },
+      {
+        path: "rag",
+        lazy: async () => {
+          const { RagPage } = await import("@/routes/rag-page");
+          return { Component: RagPage };
+        },
+      },
+      {
         path: "*",
         element: <NotFoundRoute />,
       },

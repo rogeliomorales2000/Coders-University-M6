@@ -20,18 +20,26 @@ import {
   ConversationBusyError,
   ConversationNotFoundError,
 } from '../chat/domain/chat.errors.js';
+import {
+  McpConnectionError,
+  McpServerNameConflictError,
+  McpServerNotFoundError,
+} from '../mcp/domain/mcp-server.errors.js';
 
 const STATUS_BY_ERROR = new Map<unknown, number>([
   [AgentNotFoundError, HttpStatus.NOT_FOUND],
   [AgentConfigNotFoundError, HttpStatus.NOT_FOUND],
   [ConversationNotFoundError, HttpStatus.NOT_FOUND],
+  [McpServerNotFoundError, HttpStatus.NOT_FOUND],
   [AgentNameConflictError, HttpStatus.CONFLICT],
+  [McpServerNameConflictError, HttpStatus.CONFLICT],
   [AgentConfigVersionConflictError, HttpStatus.CONFLICT],
   [AgentInactiveError, HttpStatus.CONFLICT],
   [AgentWithoutActiveConfigError, HttpStatus.CONFLICT],
   [ConversationBusyError, HttpStatus.CONFLICT],
   [ChatModelUnavailableError, HttpStatus.SERVICE_UNAVAILABLE],
   [ChatModelError, HttpStatus.BAD_GATEWAY],
+  [McpConnectionError, HttpStatus.BAD_GATEWAY],
 ]);
 
 const MESSAGE_BY_STATUS: Record<number, string> = {
@@ -52,6 +60,9 @@ const MESSAGE_BY_STATUS: Record<number, string> = {
   ConversationBusyError,
   ChatModelUnavailableError,
   ChatModelError,
+  McpServerNotFoundError,
+  McpServerNameConflictError,
+  McpConnectionError,
 )
 export class DomainExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(DomainExceptionFilter.name);

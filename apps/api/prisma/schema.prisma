@@ -38,6 +38,13 @@ enum ChatMessageStatus {
   @@map("chat_message_status")
 }
 
+enum McpTransport {
+  SSE
+  STREAMABLE_HTTP
+
+  @@map("mcp_transport")
+}
+
 model Agent {
   id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name          String         @unique @db.VarChar(120)
@@ -48,6 +55,9 @@ model Agent {
   updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   configs       AgentConfig[]
   conversations Conversation[]
+  osCommandRequests OsCommandApprovalRequest[]
+  actionApprovalRequests AgentActionApprovalRequest[]
+  memories      AgentMemory[]
 
   @@index([status])
   @@index([createdAt])
@@ -65,6 +75,7 @@ model AgentConfig {
   model          String?          @db.VarChar(120)
   temperature    Float?
   maxTokens      Int?             @map("max_tokens")
+  requireApproval Boolean         @default(false) @map("require_approval")
   settings       Json?            @db.JsonB
   createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -83,6 +94,9 @@ model Conversation {
   updatedAt DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   agent     Agent         @relation(fields: [agentId], references: [id], onDelete: Cascade)
   messages  ChatMessage[]
+  osCommandRequests OsCommandApprovalRequest[]
+  actionApprovalRequests AgentActionApprovalRequest[]
+  memories  AgentMemory[]
 
   @@index([agentId, updatedAt])
   @@map("conversations")
@@ -102,4 +116,165 @@ model ChatMessage {
 
   @@index([conversationId, createdAt])
   @@map("messages")
+}
+
+model McpServer {
+  id                   String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                 String       @unique @db.VarChar(120)
+  description          String?      @db.VarChar(500)
+  transport            McpTransport
+  url                  String       @db.VarChar(2048)
+  credentialsCiphertext Bytes?      @map("credentials_ciphertext") @db.ByteA
+  createdAt            DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@map("mcp_servers")
+}
+
+enum OsCommandStatus {
+  PENDING
+  APPROVED
+  DENIED
+  EXECUTED
+  FAILED
+  CANCELED
+
+  @@map("os_command_status")
+}
+
+model OsCommandApprovalRequest {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversationId String           @map("conversation_id") @db.Uuid
+  agentId        String           @map("agent_id") @db.Uuid
+  messageId      String?          @map("message_id") @db.Uuid
+  command        String
+  reason         String?
+  status         OsCommandStatus  @default(PENDING)
+  requestedAt    DateTime         @default(now()) @map("requested_at") @db.Timestamptz(3)
+  decidedAt      DateTime?        @map("decided_at") @db.Timestamptz(3)
+  decidedBy      String?          @map("decided_by") @db.VarChar(120)
+  exitCode       Int?             @map("exit_code")
+  stdout         String?
+  stderr         String?
+  errorMessage   String?          @map("error_message")
+  durationMs     Int?             @map("duration_ms")
+  cwdUsed        String?          @map("cwd_used") @db.VarChar(500)
+  timeoutMs      Int?             @map("timeout_ms")
+  conversation   Conversation     @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  agent          Agent            @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, status])
+  @@index([agentId, requestedAt])
+  @@map("os_command_approval_requests")
+}
+
+enum AgentActionApprovalType {
+  MCP_TOOL_CALL
+  INTERNAL_TOOL
+  AGENT_DELEGATION
+
+  @@map("agent_action_approval_type")
+}
+
+enum AgentActionApprovalStatus {
+  PENDING
+  APPROVED
+  DENIED
+  EXECUTED
+  FAILED
+  CANCELED
+
+  @@map("agent_action_approval_status")
+}
+
+model AgentActionApprovalRequest {
+  id             String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversationId String                    @map("conversation_id") @db.Uuid
+  agentId        String                    @map("agent_id") @db.Uuid
+  messageId      String?                   @map("message_id") @db.Uuid
+  type           AgentActionApprovalType
+  payload        Json                      @db.JsonB
+  status         AgentActionApprovalStatus @default(PENDING)
+  requestedAt    DateTime                  @default(now()) @map("requested_at") @db.Timestamptz(3)
+  decidedAt      DateTime?                 @map("decided_at") @db.Timestamptz(3)
+  decidedBy      String?                   @map("decided_by") @db.VarChar(120)
+  result         Json?                     @db.JsonB
+  errorMessage   String?                   @map("error_message")
+  durationMs     Int?                      @map("duration_ms")
+  conversation   Conversation              @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  agent          Agent                     @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, status])
+  @@index([agentId, requestedAt])
+  @@map("agent_action_approval_requests")
+}
+
+enum AgentMemoryKind {
+  SUMMARY
+
+  @@map("agent_memory_kind")
+}
+
+model AgentMemory {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId        String           @map("agent_id") @db.Uuid
+  conversationId String?          @map("conversation_id") @db.Uuid
+  kind           AgentMemoryKind  @default(SUMMARY)
+  content        String
+  source         String           @db.VarChar(60)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  agent          Agent            @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  conversation   Conversation?    @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([agentId, createdAt(sort: Desc)])
+  @@map("agent_memories")
+}
+
+enum RagDocumentSourceType {
+  TEXT
+  FILE
+
+  @@map("rag_document_source_type")
+}
+
+enum RagDocumentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+
+  @@map("rag_document_status")
+}
+
+model RagDocument {
+  id           String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sourceType   RagDocumentSourceType @map("source_type")
+  title        String?              @db.VarChar(200)
+  filename     String?              @db.VarChar(255)
+  mimeType     String?              @map("mime_type") @db.VarChar(120)
+  status       RagDocumentStatus    @default(PENDING)
+  errorMessage String?              @map("error_message")
+  chunksCount  Int                  @default(0) @map("chunks_count")
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  chunks       RagChunk[]
+
+  @@index([createdAt])
+  @@index([status])
+  @@map("rag_documents")
+}
+
+model RagChunk {
+  id         String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  documentId String      @map("document_id") @db.Uuid
+  chunkIndex Int         @map("chunk_index")
+  content    String
+  vectorId   String      @map("vector_id") @db.VarChar(120)
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  document   RagDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, chunkIndex])
+  @@index([documentId])
+  @@map("rag_chunks")
 }

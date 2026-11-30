@@ -44,7 +44,7 @@ function seedMessage(
     content,
     status,
     errorMessage,
-    model: role === "ASSISTANT" ? "qwen3:4b-instruct-2507-q4_K_M" : null,
+    model: role === "ASSISTANT" ? "llama3.2" : null,
     createdAt,
     updatedAt: createdAt,
   };

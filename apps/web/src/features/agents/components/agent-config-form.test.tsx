@@ -31,7 +31,7 @@ describe("AgentConfigForm", () => {
     expect(
       screen.getByText(/A versão v3 permanece no histórico/),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText("Modelo")).toHaveValue("gpt-4o");
+    expect(screen.getByLabelText("Modelo")).toHaveTextContent("gpt-4o");
     expect(screen.getByLabelText("Expressão cron")).toHaveValue("0 9 * * 1-5");
     expect(screen.getByLabelText("Temperatura")).toHaveValue("0,2");
     expect(screen.getByLabelText("Máximo de tokens")).toHaveValue("2400");
@@ -65,8 +65,8 @@ describe("AgentConfigForm", () => {
     const user = userEvent.setup();
     renderConfigForm();
 
-    await user.clear(screen.getByLabelText("Modelo"));
-    await user.type(screen.getByLabelText("Modelo"), "gpt-4.1");
+    await user.click(screen.getByLabelText("Modelo"));
+    await user.click(await screen.findByRole("option", { name: "llama3.1" }));
     await user.click(screen.getByRole("button", { name: "Criar versão 4" }));
 
     expect(await screen.findByText("Detalhe configurado")).toBeInTheDocument();
@@ -74,7 +74,30 @@ describe("AgentConfigForm", () => {
     await waitFor(async () => {
       const agent = await getAgent(triageId);
       expect(agent.activeConfig?.version).toBe(4);
-      expect(agent.activeConfig?.model).toBe("gpt-4.1");
+      expect(agent.activeConfig?.model).toBe("llama3.1");
+    });
+  });
+
+  it("persiste a exigência de aprovação na nova versão", async () => {
+    const user = userEvent.setup();
+    renderConfigForm();
+
+    const approvalSwitch = screen.getByRole("switch", {
+      name: "Exigir aprovação antes de executar ações",
+    });
+    expect(approvalSwitch).not.toBeChecked();
+
+    await user.click(approvalSwitch);
+    expect(approvalSwitch).toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: "Criar versão 4" }));
+
+    expect(await screen.findByText("Detalhe configurado")).toBeInTheDocument();
+
+    await waitFor(async () => {
+      const agent = await getAgent(triageId);
+      expect(agent.activeConfig?.version).toBe(4);
+      expect(agent.activeConfig?.requireApproval).toBe(true);
     });
   });
 });

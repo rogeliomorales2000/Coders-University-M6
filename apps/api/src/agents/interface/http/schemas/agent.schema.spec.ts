@@ -22,8 +22,19 @@ describe('agent schema', () => {
       model: null,
       temperature: null,
       maxTokens: null,
+      requireApproval: false,
       settings: null,
     });
+  });
+
+  it('aceita exigir aprovação antes de executar ações', () => {
+    const parsed = createAgentSchema.parse({
+      name: 'Agente',
+      instructions: 'Instruções',
+      config: { requireApproval: true },
+    });
+
+    expect(parsed.config?.requireApproval).toBe(true);
   });
 
   it('normaliza descrição vazia para null', () => {

@@ -50,6 +50,7 @@ function mapConfig(config: PrismaAgentConfig): AgentConfigRecord {
     model: config.model,
     temperature: config.temperature,
     maxTokens: config.maxTokens,
+    requireApproval: config.requireApproval,
     settings: settingsToRecord(config.settings),
     createdAt: config.createdAt,
     updatedAt: config.updatedAt,

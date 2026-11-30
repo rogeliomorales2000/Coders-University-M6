@@ -1,5 +1,5 @@
-import { Bot } from "lucide-react";
-import { Link } from "react-router";
+import { Bot, PlugZap, Database } from "lucide-react";
+import { Link, NavLink } from "react-router";
 import { cn } from "@/lib/utils";
 import { ModeBadge } from "./mode-badge";
 
@@ -41,19 +41,53 @@ export function Sidebar({ className, onNavigate }: SidebarProps) {
 
       <div className="px-3">
         <p className="technical-label mb-2 px-2">Navegação</p>
-        <Link
-          to="/agents"
-          onClick={onNavigate}
-          className={cn(
-            "relative flex h-10 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors",
-            "bg-accent/70 text-foreground",
-            "before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary",
-          )}
-          aria-current="page"
-        >
-          <Bot className="size-4 text-primary" aria-hidden="true" />
-          Agentes
-        </Link>
+        <nav aria-label="Navegação principal" className="space-y-1">
+          <NavLink
+            to="/agents"
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              cn(
+                "relative flex h-10 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors",
+                isActive
+                  ? "bg-accent/70 text-foreground before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
+                  : "text-muted-foreground hover:bg-accent/40 hover:text-foreground",
+              )
+            }
+          >
+            <Bot className="size-4 text-primary" aria-hidden="true" />
+            Agentes
+          </NavLink>
+          <NavLink
+            to="/mcp"
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              cn(
+                "relative flex h-10 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors",
+                isActive
+                  ? "bg-accent/70 text-foreground before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
+                  : "text-muted-foreground hover:bg-accent/40 hover:text-foreground",
+              )
+            }
+          >
+            <PlugZap className="size-4 text-primary" aria-hidden="true" />
+            MCP
+          </NavLink>
+          <NavLink
+            to="/rag"
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              cn(
+                "relative flex h-10 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors",
+                isActive
+                  ? "bg-accent/70 text-foreground before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
+                  : "text-muted-foreground hover:bg-accent/40 hover:text-foreground",
+              )
+            }
+          >
+            <Database className="size-4 text-primary" aria-hidden="true" />
+            RAG
+          </NavLink>
+        </nav>
       </div>
 
       <div className="mt-auto border-t border-sidebar-border p-4">

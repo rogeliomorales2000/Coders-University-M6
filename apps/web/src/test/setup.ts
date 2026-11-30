@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, vi } from "vitest";
 import { server } from "@/mocks/server";
 import { resetMockStore } from "@/mocks/seed";
 import { resetMockChatStore } from "@/mocks/chat-store";
+import { resetMockMcpStore } from "@/mocks/mcp-store";
 
 beforeAll(() => {
   server.listen({ onUnhandledFrame: "error" });
@@ -14,6 +15,7 @@ afterEach(() => {
   server.resetHandlers();
   resetMockStore();
   resetMockChatStore();
+  resetMockMcpStore();
   window.sessionStorage.clear();
 });
 
@@ -52,4 +54,16 @@ if (!window.ResizeObserver) {
 
 if (!window.HTMLElement.prototype.scrollIntoView) {
   window.HTMLElement.prototype.scrollIntoView = vi.fn();
+}
+
+if (!window.Element.prototype.hasPointerCapture) {
+  window.Element.prototype.hasPointerCapture = () => false;
+}
+
+if (!window.Element.prototype.setPointerCapture) {
+  window.Element.prototype.setPointerCapture = vi.fn();
+}
+
+if (!window.Element.prototype.releasePointerCapture) {
+  window.Element.prototype.releasePointerCapture = vi.fn();
 }

@@ -75,6 +75,15 @@ export function AgentConfigSpec({
               : config.maxTokens.toLocaleString("pt-BR")}
           </span>
         </SpecItem>
+        <SpecItem label="Aprovação">
+          <span
+            className={
+              config.requireApproval ? "text-primary" : "text-muted-foreground"
+            }
+          >
+            {config.requireApproval ? "Obrigatória" : "Desativada"}
+          </span>
+        </SpecItem>
         <SpecItem label="Criada em">
           <time
             dateTime={config.createdAt}

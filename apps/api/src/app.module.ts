@@ -1,14 +1,27 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { StandardSchemaValidationPipe } from '@nestjs/common';
+import { AgentApprovalsModule } from './agent-approvals/agent-approvals.module.js';
 import { AgentsModule } from './agents/agents.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { ChatModule } from './chat/chat.module.js';
 import { DomainExceptionFilter } from './common/domain-exception.filter.js';
+import { McpModule } from './mcp/mcp.module.js';
+import { OsCommandsModule } from './os-commands/os-commands.module.js';
+import { RagModule } from './rag/rag.module.js';
+import { WebSearchModule } from './web-search/web-search.module.js';
 
 @Module({
-  imports: [AgentsModule, ChatModule],
+  imports: [
+    AgentsModule,
+    AgentApprovalsModule,
+    ChatModule,
+    McpModule,
+    WebSearchModule,
+    OsCommandsModule,
+    RagModule,
+  ],
   controllers: [AppController],
   providers: [
     AppService,

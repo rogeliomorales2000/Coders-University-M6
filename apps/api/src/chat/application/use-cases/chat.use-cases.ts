@@ -18,10 +18,13 @@ import {
 } from '../../domain/chat.errors.js';
 import type { ConversationRepository } from '../../domain/conversation.repository.js';
 import type { ConversationStreamRegistry } from '../conversation-stream.registry.js';
+import type { AgentMemoryRepository } from '../../../agents/domain/agent-memory.repository.js';
 
 const MAX_CONTEXT_MESSAGES = 40;
 const MAX_CONTENT_LENGTH = 20_000;
 const MAX_TITLE_LENGTH = 60;
+const MAX_HARD_MEMORIES = 3;
+const MAX_HARD_MEMORY_CHARS = 2000;
 
 async function ensureAgent(
   repository: AgentRepositoryPort,
@@ -148,6 +151,10 @@ export class StreamChatMessageUseCase {
     private readonly chatModel: ChatModelPort,
     private readonly streamRegistry: ConversationStreamRegistry,
     private readonly fallbackModel: string,
+    private readonly agentMemoryRepository?: AgentMemoryRepository,
+    private readonly retrieveRagContext?: (
+      query: string,
+    ) => Promise<string | null>,
   ) {}
 
   async execute(
@@ -213,6 +220,44 @@ export class StreamChatMessageUseCase {
           content: message.content,
         }));
 
+      // Build instructions with guardrails + optional hard memories
+      let hardMemoriesText = '';
+      if (this.agentMemoryRepository) {
+        try {
+          const memories = await this.agentMemoryRepository.listByAgent(
+            agent.id,
+            MAX_HARD_MEMORIES,
+          );
+          if (memories.length > 0) {
+            const parts: string[] = [];
+            let used = 0;
+            for (const m of memories) {
+              const chunk = `- [${m.createdAt.toISOString().slice(0, 10)}] ${m.content.trim()}`;
+              if (used + chunk.length > MAX_HARD_MEMORY_CHARS) break;
+              parts.push(chunk);
+              used += chunk.length + 1;
+            }
+            if (parts.length > 0) {
+              hardMemoriesText = `\n\n[MEMÓRIA (resumos anteriores)]\n${parts.join('\n')}`;
+            }
+          }
+        } catch {
+          // best-effort: do not fail chat if memory fetch fails
+        }
+      }
+      const guardrailsBlock = `[GUARDRAILS]\n- Responda apenas com base nas instruções e no escopo definidos para este agente (seção "INSTRUÇÕES DO AGENTE" abaixo).\n- Se o pedido estiver fora do escopo, recuse de forma educada e indique o que está dentro do escopo.\n- Não invente informações fora das instruções, memórias e contexto RAG disponíveis.`;
+      let instructionsWithGuardrails = `${guardrailsBlock}${hardMemoriesText}\n\n[INSTRUÇÕES DO AGENTE]\n${agent.instructions}`;
+      if (this.retrieveRagContext) {
+        try {
+          const ragContext = await this.retrieveRagContext(content);
+          if (ragContext && ragContext.trim().length > 0) {
+            instructionsWithGuardrails += `\n\n[CONTEXTO RAG (recuperado)]\n${ragContext}`;
+          }
+        } catch {
+          // best-effort: ignore RAG failures
+        }
+      }
+
       return this.stream({
         agent,
         config,
@@ -223,6 +268,7 @@ export class StreamChatMessageUseCase {
         previousMessages,
         content,
         signal: input.signal,
+        instructionsOverride: instructionsWithGuardrails,
       });
     } catch (error) {
       this.streamRegistry.release(input.conversationId);
@@ -235,11 +281,19 @@ export class StreamChatMessageUseCase {
     const configured = configuredModel?.trim();
     const fallback = this.fallbackModel.trim();
 
-    if (configured && models.includes(configured)) {
+    // O Ollama local pode retornar modelos com tag (ex: "llama3.2:latest").
+    // Comparamos pelo prefixo antes da tag para aceitar ambas as formas.
+    const matchModel = (name: string) =>
+      models.some(
+        (m) =>
+          m === name || m.startsWith(name + ':') || m.startsWith(name + '@'),
+      );
+
+    if (configured && matchModel(configured)) {
       return configured;
     }
 
-    if (fallback && models.includes(fallback)) {
+    if (fallback && matchModel(fallback)) {
       return fallback;
     }
 
@@ -259,6 +313,7 @@ export class StreamChatMessageUseCase {
     }>;
     content: string;
     signal: AbortSignal;
+    instructionsOverride?: string;
   }): AsyncGenerator<ChatStreamEvent> {
     let content = '';
     let errorMessage: string | null = null;
@@ -276,20 +331,28 @@ export class StreamChatMessageUseCase {
           },
         };
 
-        const stream = this.chatModel.stream({
+        const streamInput = {
           model: params.model,
-          instructions: params.agent.instructions,
+          instructions:
+            params.instructionsOverride ?? params.agent.instructions,
           messages: [
             ...params.previousMessages,
-            { role: 'USER', content: params.content },
+            { role: 'USER' as const, content: params.content },
           ],
           temperature: params.config.temperature,
           maxTokens: params.config.maxTokens,
           settings: params.config.settings,
           signal: params.signal,
-        });
+          conversationId: params.conversationId,
+          agentId: params.agent.id,
+          approvalAgentId: params.agent.id,
+          requireApproval: params.config.requireApproval,
+        };
+        const streamIterable =
+          this.chatModel.streamWithTools?.(streamInput) ??
+          this.chatModel.stream(streamInput);
 
-        for await (const chunk of stream) {
+        for await (const chunk of streamIterable) {
           if (params.signal.aborted) {
             errorMessage = 'Geração interrompida.';
             break;
