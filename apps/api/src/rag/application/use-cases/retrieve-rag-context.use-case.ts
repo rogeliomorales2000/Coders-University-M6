@@ -54,7 +54,7 @@ export class RetrieveRagContextUseCase {
       const chunks = await this.repo.findChunksByIds(ids);
       if (chunks.length === 0) return null;
       // Preserve order by score desc from results
-      const byId = new Map(chunks.map((c) => [c.id, c.content]));
+      const byId = new Map(chunks.map((c) => [c.vectorId, c.content]));
       const ordered = results
         .map((r) => byId.get(r.chunkId))
         .filter((c): c is string => typeof c === 'string' && c.length > 0);

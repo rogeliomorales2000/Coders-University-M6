@@ -111,6 +111,13 @@ import { AgentsController } from './interface/http/agents.controller.js';
       inject: [AGENT_REPOSITORY, AGENT_MEMORY_REPOSITORY],
     },
   ],
-  exports: [AGENT_REPOSITORY, AGENT_MEMORY_REPOSITORY],
+  exports: [
+    AGENT_REPOSITORY,
+    AGENT_MEMORY_REPOSITORY,
+    CREATE_AGENT_USE_CASE,
+    LIST_AGENTS_USE_CASE,
+    UPDATE_AGENT_USE_CASE,
+    AGENT_DEFAULT_MODEL,
+  ],
 })
 export class AgentsModule {}

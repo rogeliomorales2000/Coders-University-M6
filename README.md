@@ -77,7 +77,7 @@ bun run --filter=web test:e2e     # Playwright (desktop + mobile)
 cp apps/api/.env.example apps/api/.env   # PowerShell: Copy-Item apps/api/.env.example apps/api/.env
 bun infra:up                              # PostgreSQL 17 em localhost:5432 (requer Docker rodando)
 bun run --filter=api db:migrate           # prisma migrate dev
-ollama pull qwen3:4b-instruct-2507-q4_K_M # modelo padrão do chat
+ollama pull llama3.2 # modelo padrão do chat
 ```
 
 Para conversar em modo real, suba a API (`bun run --filter=api start:dev`), o Ollama (`ollama serve`) e o web com `VITE_API_MODE=real`. Detalhes, variáveis de ambiente e alternativas sem Docker em [`DEVELOPMENT.md`](./.docs/DEVELOPMENT.md).

@@ -1,0 +1,74 @@
+- generic [ref=e2]:
+  - generic [ref=e7]:
+    - link "Pular para o conteúdo" [ref=e8] [cursor=pointer]:
+      - /url: "#conteudo"
+    - complementary [ref=e9]:
+      - link "Agents Studio" [ref=e11] [cursor=pointer]:
+        - /url: /agents
+        - generic [aria-hidden] [ref=e12]: AS
+        - generic [ref=e13]:
+          - generic [ref=e14]: Agents
+          - generic [ref=e15]: Studio
+      - generic [ref=e16]:
+        - paragraph [ref=e17]: Navegação
+        - link "Agentes" [ref=e18] [cursor=pointer]:
+          - /url: /agents
+      - generic [ref=e22]:
+        - generic "As respostas vêm da API configurada em VITE_API_URL." [ref=e23]: API real
+        - paragraph [ref=e31]: Console interno de gestão de agentes.
+    - main [ref=e32]:
+      - generic [ref=e33]:
+        - button "Voltar" [ref=e48]
+        - generic [ref=e49]:
+          - generic [ref=e51]:
+            - generic [ref=e52]: Ativo
+            - generic [ref=e54]:
+              - text: atualizado
+              - time [ref=e55]: há 2 minutos
+          - generic [ref=e56]:
+            - generic [ref=e57]:
+              - heading "Agente Conversar Existente" [level=1] [ref=e58]
+              - generic [ref=e59]: Sem descrição
+            - generic [ref=e60]:
+              - link "Conversar" [active] [ref=e61] [cursor=pointer]:
+                - /url: /agents/21a8ad70-c304-47b6-979f-97fe91b3df1e?tab=chat&start=1
+              - link "Editar" [ref=e62] [cursor=pointer]:
+                - /url: /agents/21a8ad70-c304-47b6-979f-97fe91b3df1e/edit
+              - link "Nova versão" [ref=e63] [cursor=pointer]:
+                - /url: /agents/21a8ad70-c304-47b6-979f-97fe91b3df1e/configs/new
+              - button "Ações de Agente Conversar Existente" [ref=e64]
+        - generic [ref=e65]:
+          - tablist [ref=e66]:
+            - tab "Visão geral" [ref=e67]
+            - tab "Instruções" [ref=e68]
+            - tab "Configuração" [ref=e69]
+            - tab "Histórico" [ref=e70]
+            - tab "Chat" [selected] [ref=e71]
+          - tabpanel "Chat" [ref=e115]:
+            - generic [ref=e117]:
+              - complementary [ref=e118]:
+                - generic [ref=e119]:
+                  - generic [ref=e120]:
+                    - heading "Conversas" [level=2] [ref=e121]
+                    - paragraph [ref=e122]: 0 conversas
+                  - button "Nova" [ref=e123]
+              - generic [ref=e130]:
+                - generic [ref=e132]:
+                  - heading "Chat do agente" [level=2] [ref=e133]
+                  - paragraph [ref=e134]: "Modelo: qwen3:4b-instruct-2507-q4_K_M"
+                - log "Histórico da conversa" [ref=e135]:
+                  - generic [ref=e136]:
+                    - generic [ref=e137]:
+                      - generic [ref=e139]: Nenhuma conversa selecionada
+                      - generic [ref=e140]: Crie uma nova conversa para testar as instruções, o modelo e os parâmetros deste agente.
+                    - button "Nova conversa" [ref=e142]
+                - generic [ref=e144]:
+                  - generic [ref=e145]:
+                    - generic [ref=e146]: Mensagem para o agente
+                    - textbox "Mensagem para o agente" [disabled] [ref=e147]:
+                      - /placeholder: Selecione ou crie uma conversa.
+                    - button "Enviar" [disabled]
+                  - generic [ref=e148]:
+                    - generic [ref=e149]: Markdown é renderizado sem HTML bruto.
+                    - generic [ref=e150]: 0 / 20.000
+  - region "Notifications alt+T"

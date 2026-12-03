@@ -7,7 +7,9 @@ import {
   UpdateMcpServerUseCase,
 } from './application/use-cases/mcp-server.use-cases.js';
 import { TestMcpConnectionUseCase } from './application/use-cases/test-mcp-connection.use-case.js';
+import { CallMcpToolUseCase } from './application/use-cases/call-mcp-tool.use-case.js';
 import {
+  CALL_MCP_TOOL_USE_CASE,
   CREATE_MCP_SERVER_USE_CASE,
   DELETE_MCP_SERVER_USE_CASE,
   GET_MCP_SERVER_USE_CASE,
@@ -78,6 +80,15 @@ import { PrismaModule } from '../prisma/prisma.module.js';
         cipher: AesGcmCredentialCipher,
         client: SdkMcpClient,
       ) => new TestMcpConnectionUseCase(repository, cipher, client),
+      inject: [MCP_SERVER_REPOSITORY, CREDENTIAL_CIPHER, MCP_CLIENT],
+    },
+    {
+      provide: CALL_MCP_TOOL_USE_CASE,
+      useFactory: (
+        repository: PrismaMcpServerRepository,
+        cipher: AesGcmCredentialCipher,
+        client: SdkMcpClient,
+      ) => new CallMcpToolUseCase(repository, cipher, client),
       inject: [MCP_SERVER_REPOSITORY, CREDENTIAL_CIPHER, MCP_CLIENT],
     },
   ],

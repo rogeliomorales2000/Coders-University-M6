@@ -1,0 +1,124 @@
+name: Agent - PR Review (OpenCode)
+
+on:
+  pull_request:
+    types: [opened]
+
+permissions:
+  pull-requests: write
+  contents: read
+
+concurrency:
+  group: agent-pr-review-opencode-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review-pr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Evita usar segredos de LLM em PRs de forks (padrão seguro)
+    if: github.event.pull_request.head.repo.fork == false
+    steps:
+      - name: Checkout (PR head)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+
+      - name: Collect PR context
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p /tmp/agent-pr
+          echo "${REPO}" > /tmp/agent-pr/repo.txt
+          echo "${PR_NUMBER}" > /tmp/agent-pr/pr_number.txt
+          gh pr view "${PR_NUMBER}" --repo "${REPO}" --json title,baseRefName,headRefName,body > /tmp/agent-pr/pr.json
+          gh pr diff "${PR_NUMBER}" --repo "${REPO}" > /tmp/agent-pr/diff.patch || true
+          cp .github/agents-prompts/pr-review-opencode.md /tmp/agent-pr/prompt.md
+
+      - name: Generate review JSON (placeholder)
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          mkdir -p /tmp/agent-pr/out
+          if [ -z "${OPENCODE_API_KEY:-}" ]; then
+            cat > /tmp/agent-pr/out/review.json <<'JSON'
+          {
+            "summary": "## Revisão automática (OpenCode) — placeholder\n\n`OPENCODE_API_KEY` não configurado. Configure o segredo e ajuste o workflow para chamar o CLI OpenCode via bunx/npx.\n\nRecomendação: Comentário apenas",
+            "verdict": "comment",
+            "inline_comments": [],
+            "risk_flags": ["Segredo OPENCODE_API_KEY ausente; revisão não executada pelo modelo."]
+          }
+          JSON
+          else
+            # TODO: chamar OpenCode CLI e gravar JSON em /tmp/agent-pr/out/review.json
+            cat > /tmp/agent-pr/out/review.json <<'JSON'
+          {
+            "summary": "## Revisão automática (OpenCode)\n\nIntegração com CLI configurada (segredo presente), mas o comando de execução ainda não foi implementado neste workflow. Ajustar `agent-pr-review-opencode.yml`.\n\nRecomendação: Comentário apenas",
+            "verdict": "comment",
+            "inline_comments": [],
+            "risk_flags": []
+          }
+          JSON
+          fi
+
+      - name: Post review summary comment (idempotent)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          MARKER="<!-- gh-agent-automation:pr-review-opencode -->"
+          node -e "
+            const fs = require('fs');
+            const data = JSON.parse(fs.readFileSync('/tmp/agent-pr/out/review.json','utf8'));
+            let body = MARKER + '\n\n' + (data.summary || '');
+            if (Array.isArray(data.risk_flags) && data.risk_flags.length) {
+              body += '\n\n**Alertas de risco:**\n' + data.risk_flags.map(f=>'- '+f).join('\n');
+            }
+            if (!/Recomendação:/.test(body)) {
+              body += '\n\nRecomendação: Comentário apenas';
+            }
+            fs.writeFileSync('/tmp/agent-pr/out/comment.md', body);
+          "
+          BODY_FILE="/tmp/agent-pr/out/comment.md"
+          COMMENT_ID=$(gh api repos/${REPO}/issues/${PR_NUMBER}/comments --paginate --jq ".[] | select(.body | contains(\"${MARKER}\")) | .id" | head -n1 || true)
+          if [ -n "${COMMENT_ID}" ]; then
+            gh api --method PATCH repos/${REPO}/issues/comments/${COMMENT_ID} -f body="$(cat "${BODY_FILE}")"
+          else
+            gh pr comment "${PR_NUMBER}" --repo "${REPO}" --body-file "${BODY_FILE}"
+          fi
+
+      - name: Submit PR review (best effort)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        continue-on-error: true
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const { execSync } = require('child_process');
+          const data = JSON.parse(fs.readFileSync('/tmp/agent-pr/out/review.json','utf8'));
+          const repo = process.env.REPO;
+          const pr = process.env.PR_NUMBER;
+          let event = 'COMMENT';
+          if (data.verdict === 'approve') event = 'APPROVE';
+          if (data.verdict === 'request_changes') event = 'REQUEST_CHANGES';
+          const body = (data.summary || 'Revisão automática.').slice(0, 65000);
+          // Inline comments omitidos nesta iteração inicial (exigem positions/shas); documentado como limitação.
+          const payload = JSON.stringify({ event, body });
+          fs.writeFileSync('/tmp/agent-pr/out/review-payload.json', payload);
+          try {
+            execSync(`gh api --method POST repos/${repo}/pulls/${pr}/reviews --input /tmp/agent-pr/out/review-payload.json`, { stdio: 'inherit' });
+          } catch (e) {
+            console.error('Falha ao enviar review via API (seguindo com comentário já postado).');
+          }
+          NODE

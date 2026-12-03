@@ -1,0 +1,92 @@
+name: Agent - Issue (OpenCode)
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+  contents: read
+
+concurrency:
+  group: agent-issue-opencode-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  comment-on-issue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+
+      - name: Prepare context
+        env:
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p /tmp/agent-context
+          echo "REPO=${REPO}" > /tmp/agent-context/vars.env
+          echo "ISSUE_NUMBER=${ISSUE_NUMBER}" >> /tmp/agent-context/vars.env
+          printf "%s" "${ISSUE_TITLE}" > /tmp/agent-context/title.txt
+          printf "%s" "${ISSUE_AUTHOR}" > /tmp/agent-context/author.txt
+          printf "%s" "${ISSUE_BODY}" > /tmp/agent-context/body.txt
+          cp .github/agents-prompts/issue-opencode.md /tmp/agent-context/prompt.md
+
+      - name: Generate comment (placeholder if no CLI configured)
+        id: generate
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          MARKER="<!-- gh-agent-automation:issue-opencode -->"
+          # Placeholder: se OPENCODE_API_KEY não estiver configurada, gerar comentário mínimo.
+          if [ -z "${OPENCODE_API_KEY:-}" ]; then
+            {
+              echo "${MARKER}"
+              echo ""
+              echo "Comentário gerado automaticamente por automação (OpenCode)."
+              echo ""
+              echo "**Resumo (automático):** Não foi possível executar o agente OpenCode nesta execução porque \`OPENCODE_API_KEY\` (ou variável equivalente) não está configurada nos segredos do repositório."
+              echo ""
+              echo "- **Issue:** #${{ github.event.issue.number }} — ${{ github.event.issue.title }}"
+              echo "- **Autor:** @${{ github.event.issue.user.login }}"
+              echo ""
+              echo "Ajuste os segredos conforme documentado em \`.docs/DEVELOPMENT.md\` (seção Automações GitHub)."
+            } > /tmp/agent-context/comment.md
+          else
+            # TODO: integrar chamada real ao OpenCode CLI via bunx/npx conforme pacote escolhido.
+            # Exemplo hipotético (ajustar ao CLI real):
+            # bunx @anthropic-ai/opencode-cli ... > /tmp/agent-context/comment.md
+            {
+              echo "${MARKER}"
+              echo ""
+              echo "Comentário gerado automaticamente por automação (OpenCode)."
+              echo ""
+              echo "A integração com OpenCode CLI foi configurada (segredo presente), mas o comando de execução ainda não está definido neste workflow. Revise \`.github/workflows/agent-issue-opencode.yml\` e a doc em \`.docs/DEVELOPMENT.md\`."
+            } > /tmp/agent-context/comment.md
+          fi
+
+      - name: Upsert issue comment (idempotent by marker)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          MARKER="<!-- gh-agent-automation:issue-opencode -->"
+          BODY_FILE="/tmp/agent-context/comment.md"
+          ISSUE_NUMBER="${{ github.event.issue.number }}"
+          # Find existing comment id containing marker
+          COMMENT_ID=$(gh api repos/${{ github.repository }}/issues/${ISSUE_NUMBER}/comments --paginate --jq ".[] | select(.body | contains(\"${MARKER}\")) | .id" | head -n1 || true)
+          if [ -n "${COMMENT_ID}" ]; then
+            gh api --method PATCH repos/${{ github.repository }}/issues/comments/${COMMENT_ID} -f body="$(cat "${BODY_FILE}")"
+            echo "Updated comment ${COMMENT_ID}"
+          else
+            gh issue comment "${ISSUE_NUMBER}" --repo "${{ github.repository }}" --body-file "${BODY_FILE}"
+            echo "Created new comment"
+          fi

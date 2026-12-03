@@ -12,8 +12,10 @@ import {
   RequestMethod,
   Sse,
   SseSignal,
+  UseGuards,
   type MessageEvent,
 } from '@nestjs/common';
+import { SimpleRateLimitGuard } from '../../../common/simple-rate-limit.guard.js';
 import { Observable } from 'rxjs';
 import {
   CreateConversationUseCase,
@@ -139,6 +141,7 @@ export class ConversationsController {
   }
 
   @Sse(':conversationId/messages', { method: RequestMethod.POST })
+  @UseGuards(new SimpleRateLimitGuard(30, 60_000))
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-cache, no-transform')
   @Header('Connection', 'keep-alive')

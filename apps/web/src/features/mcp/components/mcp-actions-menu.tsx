@@ -1,4 +1,4 @@
-import { MoreHorizontal, Pencil, PlugZap, Trash2 } from "lucide-react";
+import { MoreHorizontal, Pencil, Play, PlugZap, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -13,6 +13,7 @@ interface McpActionsMenuProps {
   server: McpServer;
   onEdit: () => void;
   onTest: () => void;
+  onCallTool: () => void;
   onDelete: () => void;
 }
 
@@ -20,6 +21,7 @@ export function McpActionsMenu({
   server,
   onEdit,
   onTest,
+  onCallTool,
   onDelete,
 }: McpActionsMenuProps) {
   return (
@@ -41,6 +43,10 @@ export function McpActionsMenu({
         <DropdownMenuItem onSelect={onTest}>
           <PlugZap aria-hidden="true" />
           Testar conexão
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onCallTool}>
+          <Play aria-hidden="true" />
+          Chamar tool
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={onDelete}>

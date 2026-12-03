@@ -59,6 +59,10 @@ export class PrismaRagRepository {
 
   async findChunksByIds(ids: string[]) {
     if (ids.length === 0) return [];
-    return this.prisma.ragChunk.findMany({ where: { id: { in: ids } } });
+    // O payload do Qdrant usa vectorId como chunkId. O id da linha é gerado
+    // pelo banco e não aparece no payload.
+    return this.prisma.ragChunk.findMany({
+      where: { vectorId: { in: ids } },
+    });
   }
 }

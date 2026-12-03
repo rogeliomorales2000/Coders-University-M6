@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2, PlugZap } from "lucide-react";
+import { Loader2, Play, PlugZap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,6 +21,7 @@ import {
 import type { McpServer, McpTestResult } from "../api/types";
 import { useTestMcpServer } from "../api/mcp.queries";
 import { apiErrorMessage } from "../lib/error-mapping";
+import { CallToolDialog } from "./call-tool-dialog";
 
 interface TestConnectionDialogProps {
   server: McpServer | null;
@@ -36,11 +37,13 @@ export function TestConnectionDialog({
   const { mutate, reset, isPending } = useTestMcpServer();
   const [result, setResult] = useState<McpTestResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [callOpen, setCallOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setResult(null);
     setError(null);
+    setCallOpen(false);
     reset();
   }, [open, reset]);
 
@@ -119,14 +122,20 @@ export function TestConnectionDialog({
 
         {result ? (
           <p className="font-mono text-[11px] text-muted-foreground">
-            {result.tools.length} ferramenta(s) · {result.durationMs} ms
+            {result.tools.length} ferramenta(s) em {result.durationMs} ms
           </p>
         ) : null}
 
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Fechar
           </Button>
+          {result && result.tools.length > 0 ? (
+            <Button variant="outline" onClick={() => setCallOpen(true)}>
+              <Play className="size-4" aria-hidden="true" />
+              Executar tool
+            </Button>
+          ) : null}
           <Button onClick={handleTest} disabled={isPending || !server}>
             {isPending ? (
               <Loader2 className="animate-spin" aria-hidden="true" />
@@ -134,6 +143,12 @@ export function TestConnectionDialog({
             {result ? "Testar novamente" : "Testar conexão"}
           </Button>
         </DialogFooter>
+        <CallToolDialog
+          server={server}
+          open={callOpen}
+          onOpenChange={setCallOpen}
+          availableTools={result?.tools ?? []}
+        />
       </DialogContent>
     </Dialog>
   );

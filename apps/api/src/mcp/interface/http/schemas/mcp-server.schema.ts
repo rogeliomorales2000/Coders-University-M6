@@ -89,5 +89,13 @@ export const updateMcpServerSchema = z
 
 export const mcpServerIdSchema = z.string().uuid('Informe um UUID válido.');
 
+export const callMcpToolSchema = z
+  .object({
+    toolName: z.string().trim().min(1, 'Informe o nome da tool.').max(200),
+    arguments: z.record(z.string(), z.unknown()).optional(),
+  })
+  .strict();
+
 export type CreateMcpServerInput = z.infer<typeof createMcpServerSchema>;
 export type UpdateMcpServerInput = z.infer<typeof updateMcpServerSchema>;
+export type CallMcpToolInput = z.infer<typeof callMcpToolSchema>;

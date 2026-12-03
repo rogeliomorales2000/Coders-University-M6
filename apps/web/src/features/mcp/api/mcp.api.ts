@@ -51,3 +51,13 @@ export function testMcpServer(id: string): Promise<McpTestResult> {
     { method: "POST" },
   );
 }
+
+export function callMcpTool(
+  id: string,
+  body: { toolName: string; arguments?: Record<string, unknown> },
+): Promise<{ data: unknown }> {
+  return apiRequest<{ data: unknown }>(
+    `/mcp-servers/${encodeURIComponent(id)}/call-tool`,
+    { method: "POST", body },
+  );
+}

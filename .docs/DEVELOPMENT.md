@@ -38,7 +38,7 @@ bun run --filter=api dev           # watch mode (task "dev" usada pelo Turbo)
 bun run --filter=api start:dev     # alias direto do watch mode
 bun run --filter=api start:prod    # produção (node dist/main)
 bun run --filter=api test          # testes unitários (Vitest)
-bun run --filter=api test:e2e      # testes e2e
+bun run --filter=api test:e2e      # testes e2e (requer DATABASE_URL_E2E + migrações aplicadas)
 bun run --filter=api test:cov      # cobertura
 bun run --filter=api lint          # oxlint --type-aware
 bun run --filter=api check-types   # tsc --noEmit
@@ -88,7 +88,7 @@ bun run --filter=api db:migrate
 
 ```sh
 ollama serve                                  # http://localhost:11434
-ollama pull qwen3:4b-instruct-2507-q4_K_M     # modelo padrão do fallback
+ollama pull llama3.2     # modelo padrão do fallback
 ```
 
 - `OLLAMA_BASE_URL` aponta para o serviço; `OLLAMA_MODEL` é o modelo de fallback quando `config.model` não está disponível.
@@ -160,6 +160,46 @@ ollama pull qwen3:4b-instruct-2507-q4_K_M     # modelo padrão do fallback
 
 3. Declare os scripts que as tasks do `turbo.json` esperam (`build`, `dev`, `lint`, e `check-types` quando aplicável).
 4. Atualize [`ARCHITECTURE.md`](./ARCHITECTURE.md) movendo o item de "Alvo" para "Implementado".
+
+## 7. Automações GitHub (agentes) (MVP)
+
+Workflows em `.github/workflows/` (criadas por esta automação): `agent-issue-opencode.yml`, `agent-pr-review-opencode.yml`, `agent-pr-qa-claude.yml`.
+
+- **Eventos (MVP):** `issues.opened`; `pull_request.opened` (sem `synchronize`). Não usar `pull_request_target` salvo necessidade documentada.
+- **Permissões mínimas sugeridas:** issues workflow `{ issues: write, contents: read }`; PR workflows `{ pull-requests: write, contents: read }`.
+- **Secrets sugeridos (a confirmar no setup, sem valores no repo):**
+  - `OPENCODE_API_KEY` (ou variável exigida pelo CLI OpenCode escolhido) — usado nos workflows de issue e review de PR.
+  - `ANTHROPIC_API_KEY` — usado no workflow de QA (Claude Code/CLI).
+  - `ANTHROPIC_ORG_ID` — opcional/conforme integração escolhida (ex.: `f31a78e6-8f62-4a67-bf9b-c0758df5ed9a` se exigido pelo fluxo).
+- **Política de forks:** jobs que exigem segredos de LLM **não** devem rodar com segredos em PRs de forks; os workflows de PR atuais pulam quando `github.event.pull_request.head.repo.fork == true`.
+- **Idempotência:** comentários automáticos usam marcadores HTML ocultos (`<!-- gh-agent-automation:issue-opencode -->`, `<!-- gh-agent-automation:pr-review-opencode -->`, `<!-- gh-agent-automation:pr-qa-claude -->`); o workflow edita o comentário existente quando encontra o marcador.
+- **Prompts versionados:** `.github/agents-prompts/` (`issue-opencode.md`, `pr-review-opencode.md`, `pr-qa-claude.md`).
+- **Testar localmente (parcial):** validar YAML mentalmente, rodar `actionlint` se instalado, e simular publicação de comentários com `gh` em um repo de teste. A chamada real aos CLIs (OpenCode/Claude) via `bunx`/`npx` pode exigir instalação/configuração adicional no runner — ajuste os workflows conforme o pacote/comando escolhido.
+- **QA no PR (Claude workflow):** executa `bun install --frozen-lockfile`, `bun run lint`, `bun run check-types` e registra resultados no comentário; testes E2E pesados não rodam por padrão.
+
+### Criar issues via GitHub (uso por agentes/operadores)
+
+Com um token que tenha permissão `issues: write` (ex.: `GH_TOKEN` em ambiente autorizado), exemplo:
+
+```sh
+gh issue create --repo owner/repo --title "Título" --body "Descrição"
+```
+
+Não versione segredos; use variáveis de ambiente ou segredos do CI.
+
+## 8. Servidor MCP exposto (API platform)
+
+O `apps/api` expõe um servidor MCP (Model Context Protocol) via **HTTP** (Streamable HTTP) com tools para operar agentes.
+
+- **Endpoint:** `POST /mcp` (e métodos suportados pelo transporte Streamable HTTP). URL local: `http://localhost:8080/mcp` (ou a porta definida em `PORT`).
+- **Autenticação (obrigatória):** header `x-api-key` com o valor de `MCP_SERVER_API_KEY`. Sem chave válida, a API retorna 401.
+- **Variáveis de ambiente:** `MCP_SERVER_API_KEY` (definida em `apps/api/.env`; sem valor no repo). Exemplo em `apps/api/.env.example`.
+- **Tools expostas (MVP):**
+  - `agents_list` — lista agentes (`q`, `status`, `triggerType`, `page`, `pageSize`), retorno alinhado a `GET /agents` (`data` + `meta`).
+  - `agents_create` — cria agente (campos equivalentes a `POST /agents`, com `config` opcional inicial).
+  - `agents_update` — atualiza agente (`id` + campos permitidos: `name`, `description`, `instructions`, `status`), equivalente a `PATCH /agents/:id`.
+- **Exemplo (cliente MCP):** configure um cliente MCP apontando para `http://localhost:8080/mcp` e envie o header `x-api-key: <MCP_SERVER_API_KEY>`.
+- **Observação:** transporte definido como Streamable HTTP (stateless). Se precisar de SSE/stdio, abrir spec/ADR futura.
 
 ## 7. Turborepo
 

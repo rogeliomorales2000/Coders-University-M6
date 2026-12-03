@@ -21,6 +21,7 @@ Plataforma para **gerenciar agentes customizados/personalizados/privados**: cria
 | Formatação      | Prettier                                        | Implementado |
 | Banco           | PostgreSQL 17 + Prisma 7.10.1                   | Implementado |
 | Chat/LLM        | LangChain + `@langchain/ollama` + Ollama        | Implementado |
+| Cliente MCP     | `@modelcontextprotocol/client` v2 (SSE/HTTP)    | Implementado |
 
 ## 3. Estrutura de workspaces
 
@@ -30,8 +31,8 @@ my-turborepo/
 │   ├── api/                       # NestJS 12 (ESM) — "api"
 │   │   ├── prisma/                # schema, migrações e SQL manual (PostgreSQL)
 │   │   ├── src/
-│   │   │   ├── agents/            # CRUD de agentes e configurações versionadas
-│   │   │   ├── chat/              # conversas, mensagens e stream SSE
+│   │   │   ├── agents/            # CRUD de agentes, configs versionadas e memórias (agent_memories)
+│   │   │   ├── chat/              # conversas, mensagens, stream SSE; guardrails + memória hard/soft no prompt
 │   │   │   ├── prisma/            # PrismaService e PrismaModule
 │   │   │   ├── common/            # filtro global de exceções de domínio
 │   │   │   └── generated/prisma/  # Prisma Client gerado (ignorado pelo Git)
@@ -88,6 +89,9 @@ Workspaces declarados em `package.json`: `apps/*` e `packages/*`.
 - **Regras do stream:** só agentes `ACTIVE` com configuração ativa; mensagem do usuário persistida antes do stream; assistente persistido como `COMPLETE` ou `FAILED` (com conteúdo parcial); uma geração ativa por conversa por instância via registry em memória.
 - **Infra local:** `compose.yaml` na raiz sobe PostgreSQL 17 com os bancos `agents` e `agents_test`; `apps/api/.env.example` documenta `PORT`, `DATABASE_URL`, `DATABASE_URL_E2E`, `PRISMA_TRANSACTION_MAX_WAIT_MS`, `PRISMA_TRANSACTION_TIMEOUT_MS` e `OLLAMA_*`.
 - **Testes:** Vitest unitário (use-cases e schemas) e e2e com Supertest + PostgreSQL (`DATABASE_URL_E2E`), usando adapter fake de chat. O e2e roda sequencialmente para evitar truncamento concorrente das tabelas.
+- **Servidores MCP:** slice `mcp` em `interface`/`application`/`domain`/`infrastructure`, com `McpClientPort` isolando o SDK. Endpoints `GET/POST /mcp-servers`, `GET/PATCH/DELETE /mcp-servers/:id` e `POST /mcp-servers/:id/test`. O teste usa `tools/list`, tem timeout de 10 s e responde `{ serverId, transport, durationMs, tools }`; falhas viram `502` com mensagem genérica.
+- **Credenciais MCP:** coluna `credentials_ciphertext bytea` em `mcp_servers` (`nonce(12) || tag(16) || ciphertext`), cifrada com AES-256-GCM a partir de `MCP_ENCRYPTION_KEY`. A API nunca devolve `credentials`, apenas `hasCredentials`; `PATCH` usa `"****"` para preservar e `null` para remover. Nome único case-insensitive (`mcp_servers_name_lower_key`).
+- **Migração MCP:** enum `McpTransport` (`SSE`, `STREAMABLE_HTTP`) e tabela `mcp_servers` nas migrações `20261125001148_mcp_servers` e `20261125002000_mcp_servers_case_insensitive_name`. `.env.example` documenta `MCP_ENCRYPTION_KEY`.
 - Scripts: `build`, `start`, `start:dev`, `start:prod`, `lint` (oxlint), `check-types`, `test` (Vitest), `test:e2e`, `test:cov`, `db:generate`, `db:migrate`, `db:deploy`, `db:studio`.
 - Observabilidade: `AGENTS.md` do app aponta para o NestJS Observe, mas `ObserveModule` **não está** registrado — nada é enviado hoje.
 
@@ -102,6 +106,8 @@ Workspaces declarados em `package.json`: `apps/*` e `packages/*`.
 - **MSW 3** no browser e no Node com seed em memória, latência simulada, `404`/`409`, validações fiéis às specs e stream SSE simulado para o chat.
 - **Modos**: `VITE_API_MODE=mock|real` (default `mock` em dev e `real` em produção) e `VITE_API_URL=/api`; o dev server faz proxy de `/api` para `http://localhost:8080` removendo o prefixo.
 - **Testes**: Vitest + Testing Library (schemas, cliente, telas, formulários, chat e stream) e Playwright smoke desktop/mobile (`e2e/agents-smoke.spec.ts`).
+- **Console MCP:** rota lazy `/mcp` com link na sidebar, feature `features/mcp` (API, hooks TanStack Query, schema Zod, diálogos de cadastro/edição, teste e exclusão, tabela e badge de transporte). As credenciais são exibidas como "Cadastradas"/"Nenhuma"; o teste mostra nome e descrição das ferramentas descobertas.
+- **MSW MCP:** `mocks/mcp-store.ts` com seed, CRUD em memória, sentinela `"****"` e ferramentas simuladas; handlers para todos os endpoints `/api/mcp-servers` e reset no endpoint `POST /api/mock/reset`.
 - Scripts: `dev`, `build`, `preview`, `lint` (oxlint), `check-types` (`tsc --noEmit`), `test`, `test:watch`, `test:e2e`.
 
 ### `packages/typescript-config` — `@repo/typescript-config`
@@ -116,6 +122,13 @@ Workspaces declarados em `package.json`: `apps/*` e `packages/*`.
 - `turbo.json` com as tasks `build`, `lint`, `check-types` e `dev`; `build.outputs` cobre `dist/**` (Vite/Nest), `generated/**` (Prisma Client) e `.next/**`.
 - Scripts raiz: `build`, `dev`, `lint`, `format`, `check-types`.
 - `.specs/` com roadmap (`INDEX.md`) e specs; `.plans/` com planos de execução; `adrs/` com decisões arquiteturais.
+- `.github/workflows/` com automações de agentes (issue OpenCode, review PR OpenCode, QA PR Claude) e `.github/agents-prompts/` com prompts versionados (ver `.docs/DEVELOPMENT.md`).
+
+## 4.5 Alvo — MCP (planejado, não implementado)
+
+- **Vincular servidores MCP a agentes** e usar as ferramentas descobertas no chat/function calling.
+- **Transporte `stdio`** para servidores locais (ex.: servidor MCP exposto).
+- **Persistência/cache das ferramentas descobertas** e sincronização periódica.
 
 ## 5. Alvo (planejado — **não implementado**)
 
@@ -135,3 +148,7 @@ Workspaces declarados em `package.json`: `apps/*` e `packages/*`.
 - **Config compartilhada mora em `packages/*`** e é referenciada pelos apps.
 - **Reutilize antes de criar**: verifique os pacotes first-party do Nest (`apps/api/AGENTS.md`) e os workspaces existentes antes de adicionar dependências.
 - **ESM em todo o backend**: imports relativos terminam em `.js`.
+
+## 7. Notas de implementação (recente)
+
+- **Memórias e guardrails (MVP, spec 008)**: no chat o prompt inclui guardrails (escopo/instruções do agente) e, quando houver, memória hard em `agent_memories` (até 3 resumos mais recentes, ~2000 chars no total injetado). Memória soft = histórico da conversa atual (`MAX_CONTEXT_MESSAGES`). Endpoints internos: `POST/GET /agents/:id/memories`.

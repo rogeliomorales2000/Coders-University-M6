@@ -8,12 +8,12 @@ Plataforma para **gerenciar agentes customizados/personalizados/privados**. Em u
 
 ## 2. Conceitos
 
-| Conceito        | Descrição                                                                                     |
-| --------------- | --------------------------------------------------------------------------------------------- |
-| **Agente**      | Configuração nomeada que descreve um comportamento de IA (instruções, modelo, ferramentas, parâmetros). |
-| **Agente customizado / personalizado / privado** | Agente de propriedade do usuário, ajustado ao seu caso e não compartilhado publicamente. |
-| **Execução**    | Rodar um agente com uma entrada e obter uma saída.                                            |
-| **Verificação** | Inspecionar o estado, a configuração e/ou o histórico de execuções de um agente.              |
+| Conceito                                         | Descrição                                                                                               |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| **Agente**                                       | Configuração nomeada que descreve um comportamento de IA (instruções, modelo, ferramentas, parâmetros). |
+| **Agente customizado / personalizado / privado** | Agente de propriedade do usuário, ajustado ao seu caso e não compartilhado publicamente.                |
+| **Execução**                                     | Rodar um agente com uma entrada e obter uma saída.                                                      |
+| **Verificação**                                  | Inspecionar o estado, a configuração e/ou o histórico de execuções de um agente.                        |
 
 ## 3. Capacidades (macro)
 
@@ -27,7 +27,17 @@ Cada capacidade será decomposta em specs (via `breakdown-specs`) antes de imple
 ## 4. Atores
 
 - **Usuário/operador** — dono dos seus agentes; cria, executa, atualiza e verifica.
-- *(A definir)* administração, times/organizações, compartilhamento.
+- _(A definir)_ administração, times/organizações, compartilhamento.
+
+## 4.5 Servidores MCP (implementado)
+
+- **Servidor MCP** é uma integração remota cadastrada no console, com nome, descrição, transporte (`SSE` ou `STREAMABLE_HTTP`), URL e credenciais opcionais.
+- O cadastro é **global** nesta entrega: ainda não existe vínculo entre servidores MCP e agentes.
+- O nome do servidor é **único**, sem diferenciar maiúsculas/minúsculas.
+- Credenciais (token de autorização e headers) são **cifradas em repouso** e **mascaradas na API**. A sentinela `"****"` mantém a credencial atual em uma edição; `null` remove.
+- **Testar conexão** é uma ação somente leitura: conecta ao servidor, lista ferramentas via `tools/list` e devolve `nome` + `descrição`. As ferramentas descobertas **não são persistidas** e nenhuma configuração é alterada.
+- Falha de conexão gera erro `502` com mensagem genérica, sem revelar URL, token ou detalhes do transporte. Cada teste tem limite de 10 segundos.
+- A direção de integração implementada é **cliente → servidores MCP**. Expor a plataforma como servidor MCP para outras IAs está pendente (ver ADR 0004).
 
 ## 5. Regras de negócio (a definir)
 

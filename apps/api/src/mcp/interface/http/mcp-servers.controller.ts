@@ -11,6 +11,7 @@ import {
   Patch,
 } from '@nestjs/common';
 import {
+  CALL_MCP_TOOL_USE_CASE,
   CREATE_MCP_SERVER_USE_CASE,
   DELETE_MCP_SERVER_USE_CASE,
   GET_MCP_SERVER_USE_CASE,
@@ -24,16 +25,19 @@ import { GetMcpServerUseCase } from '../../application/use-cases/mcp-server.use-
 import { UpdateMcpServerUseCase } from '../../application/use-cases/mcp-server.use-cases.js';
 import { DeleteMcpServerUseCase } from '../../application/use-cases/mcp-server.use-cases.js';
 import { TestMcpConnectionUseCase } from '../../application/use-cases/test-mcp-connection.use-case.js';
+import { CallMcpToolUseCase } from '../../application/use-cases/call-mcp-tool.use-case.js';
 import {
   presentMcpServer,
   presentMcpTestResult,
 } from './presenters/mcp-server.presenter.js';
 import {
+  callMcpToolSchema,
   createMcpServerSchema,
   mcpServerIdSchema,
   updateMcpServerSchema,
 } from './schemas/mcp-server.schema.js';
 import type {
+  CallMcpToolInput,
   CreateMcpServerInput,
   UpdateMcpServerInput,
 } from './schemas/mcp-server.schema.js';
@@ -53,6 +57,8 @@ export class McpServersController {
     private readonly deleteServer: DeleteMcpServerUseCase,
     @Inject(TEST_MCP_CONNECTION_USE_CASE)
     private readonly testConnection: TestMcpConnectionUseCase,
+    @Inject(CALL_MCP_TOOL_USE_CASE)
+    private readonly callTool: CallMcpToolUseCase,
   ) {}
 
   @Get()
@@ -105,5 +111,18 @@ export class McpServersController {
   @HttpCode(HttpStatus.OK)
   async test(@Param('id', { schema: mcpServerIdSchema }) id: string) {
     return presentMcpTestResult(await this.testConnection.execute(id));
+  }
+
+  @Post(':id/call-tool')
+  @HttpCode(HttpStatus.OK)
+  async callToolEndpoint(
+    @Param('id', { schema: mcpServerIdSchema }) id: string,
+    @Body({ schema: callMcpToolSchema }) input: CallMcpToolInput,
+  ) {
+    const result = await this.callTool.execute(id, {
+      toolName: input.toolName,
+      arguments: input.arguments,
+    });
+    return { data: result };
   }
 }

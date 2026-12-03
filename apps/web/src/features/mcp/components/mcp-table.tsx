@@ -16,10 +16,11 @@ interface McpTableProps {
   servers: McpServer[];
   onEdit: (server: McpServer) => void;
   onTest: (server: McpServer) => void;
+  onCallTool: (server: McpServer) => void;
   onDelete: (server: McpServer) => void;
 }
 
-export function McpTable({ servers, onEdit, onTest, onDelete }: McpTableProps) {
+export function McpTable({ servers, onEdit, onTest, onCallTool, onDelete }: McpTableProps) {
   return (
     <Table>
       <TableCaption className="sr-only">
@@ -81,6 +82,7 @@ export function McpTable({ servers, onEdit, onTest, onDelete }: McpTableProps) {
                 server={server}
                 onEdit={() => onEdit(server)}
                 onTest={() => onTest(server)}
+                onCallTool={() => onCallTool(server)}
                 onDelete={() => onDelete(server)}
               />
             </TableCell>

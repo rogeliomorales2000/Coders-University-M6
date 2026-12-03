@@ -4,13 +4,13 @@
 
 ## Documentação
 
-| Documento                    | Conteúdo                                              |
-| ---------------------------- | ----------------------------------------------------- |
-| [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Estrutura do monorepo, stack e Implementado vs Alvo.  |
-| [`DEVELOPMENT.md`](./DEVELOPMENT.md)   | Comandos, portas e convenções de código.              |
-| [`RULES.md`](./RULES.md)               | Processo: ciclo de spec, planos, ADRs e commits.      |
-| [`QA.md`](./QA.md)                     | Portões de qualidade e comandos.                      |
-| [`BUSNIESS.md`](./BUSNIESS.md)         | Domínio: agentes customizados (regras de negócio).    |
+| Documento                              | Conteúdo                                             |
+| -------------------------------------- | ---------------------------------------------------- |
+| [`ARCHITECTURE.md`](./ARCHITECTURE.md) | Estrutura do monorepo, stack e Implementado vs Alvo. |
+| [`DEVELOPMENT.md`](./DEVELOPMENT.md)   | Comandos, portas e convenções de código.             |
+| [`RULES.md`](./RULES.md)               | Processo: ciclo de spec, planos, ADRs e commits.     |
+| [`QA.md`](./QA.md)                     | Portões de qualidade e comandos.                     |
+| [`BUSNIESS.md`](./BUSNIESS.md)         | Domínio: agentes customizados (regras de negócio).   |
 
 ## Ordem de leitura recomendada
 

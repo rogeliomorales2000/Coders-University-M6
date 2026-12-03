@@ -5,19 +5,23 @@ import { AgentApprovalsModule } from './agent-approvals/agent-approvals.module.j
 import { AgentsModule } from './agents/agents.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AuthModule } from './auth/auth.module.js';
 import { ChatModule } from './chat/chat.module.js';
 import { DomainExceptionFilter } from './common/domain-exception.filter.js';
 import { McpModule } from './mcp/mcp.module.js';
+import { McpServerModule } from './mcp-server/mcp-server.module.js';
 import { OsCommandsModule } from './os-commands/os-commands.module.js';
 import { RagModule } from './rag/rag.module.js';
 import { WebSearchModule } from './web-search/web-search.module.js';
 
 @Module({
   imports: [
+    AuthModule,
     AgentsModule,
     AgentApprovalsModule,
     ChatModule,
     McpModule,
+    McpServerModule,
     WebSearchModule,
     OsCommandsModule,
     RagModule,

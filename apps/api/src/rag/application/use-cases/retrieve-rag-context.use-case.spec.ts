@@ -29,7 +29,9 @@ describe('RetrieveRagContextUseCase (cache)', () => {
 
   it('on miss computes and stores in cache', async () => {
     const repo = {
-      findChunksByIds: vi.fn(async () => [{ id: 'c1', content: 'chunk1' }]),
+      findChunksByIds: vi.fn(async () => [
+        { id: 'row-1', vectorId: 'c1', content: 'chunk1' },
+      ]),
     } as any;
     const embeddings = { embedQuery: vi.fn(async () => [0.1]) } as any;
     const vectorStore = {

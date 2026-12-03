@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  callMcpTool,
   createMcpServer,
   deleteMcpServer,
   listMcpServers,
@@ -69,9 +70,22 @@ export function useDeleteMcpServer() {
   });
 }
 
-/** O teste é somente leitura: não invalida nem persiste nada. */
 export function useTestMcpServer() {
   return useMutation({
     mutationFn: (id: string): Promise<McpTestResult> => testMcpServer(id),
+  });
+}
+
+export function useCallMcpTool() {
+  return useMutation({
+    mutationFn: ({
+      id,
+      toolName,
+      arguments: args,
+    }: {
+      id: string;
+      toolName: string;
+      arguments?: Record<string, unknown>;
+    }) => callMcpTool(id, { toolName, arguments: args }),
   });
 }

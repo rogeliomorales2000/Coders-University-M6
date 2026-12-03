@@ -76,6 +76,13 @@ export async function apiErrorFromResponse(
       ? parsed
       : "Não foi possível concluir a solicitação.");
 
+  if (response.status === 401 && typeof window !== "undefined") {
+    const current = window.location.pathname;
+    if (current !== "/login" && current !== "/register") {
+      window.location.href = "/login";
+    }
+  }
+
   return new ApiError(response.status, message, details);
 }
 
@@ -97,6 +104,7 @@ export async function apiRequest<T>(
   const response = await fetch(resolveApiUrl(path), {
     ...options,
     headers,
+    credentials: "include",
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 

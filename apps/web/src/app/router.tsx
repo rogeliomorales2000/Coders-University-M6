@@ -22,6 +22,24 @@ function RouteLoading() {
 
 export const router = createBrowserRouter([
   {
+    path: "/login",
+    lazy: async () => {
+      const { LoginPage } = await import("@/routes/login-page");
+      return { Component: LoginPage };
+    },
+    errorElement: <RouteErrorPage />,
+    HydrateFallback: RouteLoading,
+  },
+  {
+    path: "/register",
+    lazy: async () => {
+      const { RegisterPage } = await import("@/routes/register-page");
+      return { Component: RegisterPage };
+    },
+    errorElement: <RouteErrorPage />,
+    HydrateFallback: RouteLoading,
+  },
+  {
     path: "/",
     element: <AppShell />,
     errorElement: <RouteErrorPage />,

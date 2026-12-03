@@ -15,6 +15,23 @@ export async function extractTextFromBuffer(
       // pdf-parse v2 API may vary; try common patterns
       const mod: any = await import('pdf-parse');
       const parser = mod?.PDFParse ?? mod?.default ?? mod;
+
+      // pdf-parse v2: classe PDFParse, instanciada com { data: buffer }.
+      if (
+        typeof parser === 'function' &&
+        parser.prototype &&
+        typeof parser.prototype.getText === 'function'
+      ) {
+        const instance = new parser({ data: buffer });
+        try {
+          const data = await instance.getText();
+          return String(data?.text ?? '');
+        } finally {
+          await instance.destroy?.();
+        }
+      }
+
+      // pdf-parse v1: função que recebe o buffer diretamente.
       if (typeof parser === 'function') {
         const data = await parser(buffer);
         return String(data?.text ?? '');

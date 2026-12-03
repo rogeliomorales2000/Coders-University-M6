@@ -25,12 +25,18 @@ import {
   McpServerNameConflictError,
   McpServerNotFoundError,
 } from '../mcp/domain/mcp-server.errors.js';
+import {
+  EmailAlreadyInUseError,
+  InvalidCredentialsError,
+} from '../auth/domain/auth.errors.js';
 
 const STATUS_BY_ERROR = new Map<unknown, number>([
   [AgentNotFoundError, HttpStatus.NOT_FOUND],
   [AgentConfigNotFoundError, HttpStatus.NOT_FOUND],
   [ConversationNotFoundError, HttpStatus.NOT_FOUND],
   [McpServerNotFoundError, HttpStatus.NOT_FOUND],
+  [EmailAlreadyInUseError, HttpStatus.CONFLICT],
+  [InvalidCredentialsError, HttpStatus.UNAUTHORIZED],
   [AgentNameConflictError, HttpStatus.CONFLICT],
   [McpServerNameConflictError, HttpStatus.CONFLICT],
   [AgentConfigVersionConflictError, HttpStatus.CONFLICT],
@@ -43,6 +49,7 @@ const STATUS_BY_ERROR = new Map<unknown, number>([
 ]);
 
 const MESSAGE_BY_STATUS: Record<number, string> = {
+  [HttpStatus.UNAUTHORIZED]: 'Unauthorized',
   [HttpStatus.BAD_GATEWAY]: 'Bad Gateway',
   [HttpStatus.CONFLICT]: 'Conflict',
   [HttpStatus.NOT_FOUND]: 'Not Found',
@@ -63,6 +70,8 @@ const MESSAGE_BY_STATUS: Record<number, string> = {
   McpServerNotFoundError,
   McpServerNameConflictError,
   McpConnectionError,
+  EmailAlreadyInUseError,
+  InvalidCredentialsError,
 )
 export class DomainExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(DomainExceptionFilter.name);

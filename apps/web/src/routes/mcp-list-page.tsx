@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/empty";
 import { useMcpServers } from "@/features/mcp/api/mcp.queries";
 import type { McpServer } from "@/features/mcp/api/types";
+import { CallToolDialog } from "@/features/mcp/components/call-tool-dialog";
 import { DeleteMcpDialog } from "@/features/mcp/components/delete-mcp-dialog";
 import { McpFormDialog } from "@/features/mcp/components/mcp-form-dialog";
 import { McpTable } from "@/features/mcp/components/mcp-table";
@@ -30,6 +31,7 @@ export function McpListPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<McpServer | null>(null);
   const [testing, setTesting] = useState<McpServer | null>(null);
+  const [callingTool, setCallingTool] = useState<McpServer | null>(null);
   const [deleting, setDeleting] = useState<McpServer | null>(null);
 
   const servers = query.data?.data ?? [];
@@ -124,6 +126,7 @@ export function McpListPage() {
                 servers={servers}
                 onEdit={openEdit}
                 onTest={setTesting}
+                onCallTool={setCallingTool}
                 onDelete={setDeleting}
               />
             </div>
@@ -146,6 +149,13 @@ export function McpListPage() {
           if (!open) setTesting(null);
         }}
         server={testing}
+      />
+      <CallToolDialog
+        open={Boolean(callingTool)}
+        onOpenChange={(open) => {
+          if (!open) setCallingTool(null);
+        }}
+        server={callingTool}
       />
       <DeleteMcpDialog
         open={Boolean(deleting)}

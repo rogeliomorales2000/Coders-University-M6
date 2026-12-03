@@ -1,0 +1,525 @@
+$ nest start --watch
+[31m[Nest] 9844  - [39m11/24/2026, 8:37:56 PM [31m  ERROR[39m [38;5;3m[NestApplication] [39m[31mError: listen EADDRINUSE: address already in use :::8080[39m[38;5;3m +8ms[39m
+node:net:1940
+    const ex = new UVExceptionWithHostPort(err, 'listen', address, port);
+               ^
+
+Error: listen EADDRINUSE: address already in use :::8080
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at Server.listen (node:net:2102:7)
+    at ExpressAdapter.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+platform-express@12.5.0+86b024e1e521bc94/node_modules/@nestjs/platform-express/adapters/express-adapter.js:250:32)
+    at file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:320:30
+    at new Promise (<anonymous>)
+    at NestApplication.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:310:16)
+    at async bootstrap (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:8:3)
+    at async <anonymous> (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:10:1) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 8080
+}
+
+Node.js v24.11.1
+
+ Error  The application exited with code 1. Waiting for file changes before restarting...
+
+[31m[Nest] 12960  - [39m11/24/2026, 9:02:50 PM [31m  ERROR[39m [38;5;3m[NestApplication] [39m[31mError: listen EADDRINUSE: address already in use :::8080[39m[38;5;3m +41ms[39m
+node:net:1940
+    const ex = new UVExceptionWithHostPort(err, 'listen', address, port);
+               ^
+
+Error: listen EADDRINUSE: address already in use :::8080
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at Server.listen (node:net:2102:7)
+    at ExpressAdapter.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+platform-express@12.5.0+86b024e1e521bc94/node_modules/@nestjs/platform-express/adapters/express-adapter.js:250:32)
+    at file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:320:30
+    at new Promise (<anonymous>)
+    at NestApplication.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:310:16)
+    at async bootstrap (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:8:3)
+    at async <anonymous> (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:10:1) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 8080
+}
+
+Node.js v24.11.1
+
+ Error  The application exited with code 1. Waiting for file changes before restarting...
+
+[31m[Nest] 11556  - [39m11/24/2026, 9:07:27 PM [31m  ERROR[39m [38;5;3m[NestApplication] [39m[31mError: listen EADDRINUSE: address already in use :::8080[39m[38;5;3m +7ms[39m
+node:net:1940
+    const ex = new UVExceptionWithHostPort(err, 'listen', address, port);
+               ^
+
+Error: listen EADDRINUSE: address already in use :::8080
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at Server.listen (node:net:2102:7)
+    at ExpressAdapter.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+platform-express@12.5.0+86b024e1e521bc94/node_modules/@nestjs/platform-express/adapters/express-adapter.js:250:32)
+    at file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:320:30
+    at new Promise (<anonymous>)
+    at NestApplication.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:310:16)
+    at async bootstrap (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:8:3)
+    at async <anonymous> (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:10:1) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 8080
+}
+
+Node.js v24.11.1
+
+ Error  The application exited with code 1. Waiting for file changes before restarting...
+
+[31m[Nest] 8684  - [39m11/24/2026, 9:17:18 PM [31m  ERROR[39m [38;5;3m[NestApplication] [39m[31mError: listen EADDRINUSE: address already in use :::8080[39m[38;5;3m +7ms[39m
+node:net:1940
+    const ex = new UVExceptionWithHostPort(err, 'listen', address, port);
+               ^
+
+Error: listen EADDRINUSE: address already in use :::8080
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at Server.listen (node:net:2102:7)
+    at ExpressAdapter.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+platform-express@12.5.0+86b024e1e521bc94/node_modules/@nestjs/platform-express/adapters/express-adapter.js:250:32)
+    at file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:320:30
+    at new Promise (<anonymous>)
+    at NestApplication.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:310:16)
+    at async bootstrap (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:8:3)
+    at async <anonymous> (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:10:1) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 8080
+}
+
+Node.js v24.11.1
+
+ Error  The application exited with code 1. Waiting for file changes before restarting...
+
+[31m[Nest] 9556  - [39m11/24/2026, 9:34:02 PM [31m  ERROR[39m [38;5;3m[NestApplication] [39m[31mError: listen EADDRINUSE: address already in use :::8080[39m[38;5;3m +6ms[39m
+node:net:1940
+    const ex = new UVExceptionWithHostPort(err, 'listen', address, port);
+               ^
+
+Error: listen EADDRINUSE: address already in use :::8080
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at Server.listen (node:net:2102:7)
+    at ExpressAdapter.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+platform-express@12.5.0+86b024e1e521bc94/node_modules/@nestjs/platform-express/adapters/express-adapter.js:250:32)
+    at file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:320:30
+    at new Promise (<anonymous>)
+    at NestApplication.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:310:16)
+    at async bootstrap (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:8:3)
+    at async <anonymous> (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:10:1) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 8080
+}
+
+Node.js v24.11.1
+
+ Error  The application exited with code 1. Waiting for file changes before restarting...
+
+[31m[Nest] 8340  - [39m11/24/2026, 9:51:36 PM [31m  ERROR[39m [38;5;3m[NestApplication] [39m[31mError: listen EADDRINUSE: address already in use :::8080[39m[38;5;3m +30ms[39m
+node:net:1940
+    const ex = new UVExceptionWithHostPort(err, 'listen', address, port);
+               ^
+
+Error: listen EADDRINUSE: address already in use :::8080
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at Server.listen (node:net:2102:7)
+    at ExpressAdapter.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+platform-express@12.5.0+86b024e1e521bc94/node_modules/@nestjs/platform-express/adapters/express-adapter.js:250:32)
+    at file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:320:30
+    at new Promise (<anonymous>)
+    at NestApplication.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:310:16)
+    at async bootstrap (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:8:3)
+    at async <anonymous> (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:10:1) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 8080
+}
+
+Node.js v24.11.1
+
+ Error  The application exited with code 1. Waiting for file changes before restarting...
+
+[31m[Nest] 912  - [39m11/24/2026, 9:53:15 PM [31m  ERROR[39m [38;5;3m[NestApplication] [39m[31mError: listen EADDRINUSE: address already in use :::8080[39m[38;5;3m +71ms[39m
+node:net:1940
+    const ex = new UVExceptionWithHostPort(err, 'listen', address, port);
+               ^
+
+Error: listen EADDRINUSE: address already in use :::8080
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at Server.listen (node:net:2102:7)
+    at ExpressAdapter.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+platform-express@12.5.0+86b024e1e521bc94/node_modules/@nestjs/platform-express/adapters/express-adapter.js:250:32)
+    at file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:320:30
+    at new Promise (<anonymous>)
+    at NestApplication.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:310:16)
+    at async bootstrap (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:8:3)
+    at async <anonymous> (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:10:1) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 8080
+}
+
+Node.js v24.11.1
+
+ Error  The application exited with code 1. Waiting for file changes before restarting...
+
+[31m[Nest] 3848  - [39m11/25/2026, 2:22:36 PM [31m  ERROR[39m [38;5;3m[NestApplication] [39m[31mError: listen EADDRINUSE: address already in use :::8080[39m[38;5;3m +104ms[39m
+node:net:1940
+    const ex = new UVExceptionWithHostPort(err, 'listen', address, port);
+               ^
+
+Error: listen EADDRINUSE: address already in use :::8080
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at Server.listen (node:net:2102:7)
+    at ExpressAdapter.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+platform-express@12.5.0+86b024e1e521bc94/node_modules/@nestjs/platform-express/adapters/express-adapter.js:250:32)
+    at file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:320:30
+    at new Promise (<anonymous>)
+    at NestApplication.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:310:16)
+    at async bootstrap (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:8:3)
+    at async <anonymous> (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:10:1) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 8080
+}
+
+Node.js v24.11.1
+
+ Error  The application exited with code 1. Waiting for file changes before restarting...
+
+[31m[Nest] 8368  - [39m11/25/2026, 2:47:34 PM [31m  ERROR[39m [38;5;3m[NestApplication] [39m[31mError: listen EADDRINUSE: address already in use :::8080[39m[38;5;3m +41ms[39m
+node:net:1940
+    const ex = new UVExceptionWithHostPort(err, 'listen', address, port);
+               ^
+
+Error: listen EADDRINUSE: address already in use :::8080
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at Server.listen (node:net:2102:7)
+    at ExpressAdapter.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+platform-express@12.5.0+86b024e1e521bc94/node_modules/@nestjs/platform-express/adapters/express-adapter.js:250:32)
+    at file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:320:30
+    at new Promise (<anonymous>)
+    at NestApplication.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:310:16)
+    at async bootstrap (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:8:3)
+    at async <anonymous> (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:10:1) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 8080
+}
+
+Node.js v24.11.1
+
+ Error  The application exited with code 1. Waiting for file changes before restarting...
+
+[31m[Nest] 12036  - [39m11/25/2026, 4:05:11 PM [31m  ERROR[39m [38;5;3m[NestApplication] [39m[31mError: listen EADDRINUSE: address already in use :::8080[39m[38;5;3m +9ms[39m
+node:net:1940
+    const ex = new UVExceptionWithHostPort(err, 'listen', address, port);
+               ^
+
+Error: listen EADDRINUSE: address already in use :::8080
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at Server.listen (node:net:2102:7)
+    at ExpressAdapter.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+platform-express@12.5.0+86b024e1e521bc94/node_modules/@nestjs/platform-express/adapters/express-adapter.js:250:32)
+    at file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:320:30
+    at new Promise (<anonymous>)
+    at NestApplication.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:310:16)
+    at async bootstrap (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:8:3)
+    at async <anonymous> (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:10:1) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 8080
+}
+
+Node.js v24.11.1
+
+ Error  The application exited with code 1. Waiting for file changes before restarting...
+
+[31m[Nest] 9308  - [39m11/25/2026, 4:18:12 PM [31m  ERROR[39m [38;5;3m[NestApplication] [39m[31mError: listen EADDRINUSE: address already in use :::8080[39m[38;5;3m +358ms[39m
+node:net:1940
+    const ex = new UVExceptionWithHostPort(err, 'listen', address, port);
+               ^
+
+Error: listen EADDRINUSE: address already in use :::8080
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at Server.listen (node:net:2102:7)
+    at ExpressAdapter.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+platform-express@12.5.0+86b024e1e521bc94/node_modules/@nestjs/platform-express/adapters/express-adapter.js:250:32)
+    at file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:320:30
+    at new Promise (<anonymous>)
+    at NestApplication.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:310:16)
+    at async bootstrap (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:8:3)
+    at async <anonymous> (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:10:1) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 8080
+}
+
+Node.js v24.11.1
+
+ Error  The application exited with code 1. Waiting for file changes before restarting...
+
+[31m[Nest] 13572  - [39m11/25/2026, 5:31:08 PM [31m  ERROR[39m [38;5;3m[NestApplication] [39m[31mError: listen EADDRINUSE: address already in use :::8080[39m[38;5;3m +27ms[39m
+node:net:1940
+    const ex = new UVExceptionWithHostPort(err, 'listen', address, port);
+               ^
+
+Error: listen EADDRINUSE: address already in use :::8080
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at Server.listen (node:net:2102:7)
+    at ExpressAdapter.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+platform-express@12.5.0+86b024e1e521bc94/node_modules/@nestjs/platform-express/adapters/express-adapter.js:250:32)
+    at file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:320:30
+    at new Promise (<anonymous>)
+    at NestApplication.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:310:16)
+    at async bootstrap (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:8:3)
+    at async <anonymous> (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:10:1) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 8080
+}
+
+Node.js v24.11.1
+
+ Error  The application exited with code 1. Waiting for file changes before restarting...
+
+[31m[Nest] 13912  - [39m11/25/2026, 5:34:35 PM [31m  ERROR[39m [38;5;3m[NestApplication] [39m[31mError: listen EADDRINUSE: address already in use :::8080[39m[38;5;3m +260ms[39m
+node:net:1940
+    const ex = new UVExceptionWithHostPort(err, 'listen', address, port);
+               ^
+
+Error: listen EADDRINUSE: address already in use :::8080
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at Server.listen (node:net:2102:7)
+    at ExpressAdapter.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+platform-express@12.5.0+86b024e1e521bc94/node_modules/@nestjs/platform-express/adapters/express-adapter.js:250:32)
+    at file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:320:30
+    at new Promise (<anonymous>)
+    at NestApplication.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:310:16)
+    at async bootstrap (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:8:3)
+    at async <anonymous> (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:10:1) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 8080
+}
+
+Node.js v24.11.1
+
+ Error  The application exited with code 1. Waiting for file changes before restarting...
+
+[31m[Nest] 1120  - [39m11/25/2026, 5:48:36 PM [31m  ERROR[39m [38;5;3m[NestApplication] [39m[31mError: listen EADDRINUSE: address already in use :::8080[39m[38;5;3m +372ms[39m
+node:net:1940
+    const ex = new UVExceptionWithHostPort(err, 'listen', address, port);
+               ^
+
+Error: listen EADDRINUSE: address already in use :::8080
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at Server.listen (node:net:2102:7)
+    at ExpressAdapter.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+platform-express@12.5.0+86b024e1e521bc94/node_modules/@nestjs/platform-express/adapters/express-adapter.js:250:32)
+    at file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:320:30
+    at new Promise (<anonymous>)
+    at NestApplication.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:310:16)
+    at async bootstrap (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:8:3)
+    at async <anonymous> (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:10:1) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 8080
+}
+
+Node.js v24.11.1
+
+ Error  The application exited with code 1. Waiting for file changes before restarting...
+
+[31m[Nest] 3608  - [39m11/25/2026, 5:59:22 PM [31m  ERROR[39m [38;5;3m[NestApplication] [39m[31mError: listen EADDRINUSE: address already in use :::8080[39m[38;5;3m +10ms[39m
+node:net:1940
+    const ex = new UVExceptionWithHostPort(err, 'listen', address, port);
+               ^
+
+Error: listen EADDRINUSE: address already in use :::8080
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at Server.listen (node:net:2102:7)
+    at ExpressAdapter.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+platform-express@12.5.0+86b024e1e521bc94/node_modules/@nestjs/platform-express/adapters/express-adapter.js:250:32)
+    at file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:320:30
+    at new Promise (<anonymous>)
+    at NestApplication.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:310:16)
+    at async bootstrap (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:8:3)
+    at async <anonymous> (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:10:1) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 8080
+}
+
+Node.js v24.11.1
+
+ Error  The application exited with code 1. Waiting for file changes before restarting...
+
+[31m[Nest] 12920  - [39m11/25/2026, 6:05:26 PM [31m  ERROR[39m [38;5;3m[NestApplication] [39m[31mError: listen EADDRINUSE: address already in use :::8080[39m[38;5;3m +5ms[39m
+node:net:1940
+    const ex = new UVExceptionWithHostPort(err, 'listen', address, port);
+               ^
+
+Error: listen EADDRINUSE: address already in use :::8080
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at Server.listen (node:net:2102:7)
+    at ExpressAdapter.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+platform-express@12.5.0+86b024e1e521bc94/node_modules/@nestjs/platform-express/adapters/express-adapter.js:250:32)
+    at file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:320:30
+    at new Promise (<anonymous>)
+    at NestApplication.listen (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/.bun/@nestjs+core@12.5.0+19f011bba4686730/node_modules/@nestjs/core/nest-application.js:310:16)
+    at async bootstrap (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:8:3)
+    at async <anonymous> (C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\src\main.ts:10:1) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 8080
+}
+
+Node.js v24.11.1
+
+ Error  The application exited with code 1. Waiting for file changes before restarting...
+
+node:fs:560
+  return binding.open(
+                 ^
+
+Error: ENOENT: no such file or directory, open 'C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\dist\prisma\prisma.service.js'
+    at Object.openSync (node:fs:560:18)
+    at readFileSync (node:fs:444:35)
+    at getSourceSync (node:internal/modules/esm/load:37:14)
+    at defaultLoadSync (node:internal/modules/esm/load:153:34)
+    at ModuleLoader.load (node:internal/modules/esm/loader:821:12)
+    at ModuleLoader.loadAndTranslate (node:internal/modules/esm/loader:591:31)
+    at #createModuleJob (node:internal/modules/esm/loader:623:36)
+    at #getJobFromResolveResult (node:internal/modules/esm/loader:329:34)
+    at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:294:41) {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'C:\\Users\\Administrator\\Desktop\\modulo-6-Coders-University\\my-turborepo\\apps\\api\\dist\\prisma\\prisma.service.js'
+}
+
+Node.js v24.11.1
+node:internal/modules/cjs/loader:1424
+  throw err;
+  ^
+
+Error: Cannot find module 'C:\Users\Administrator\Desktop\modulo-6-Coders-University\my-turborepo\apps\api\dist\main'
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1421:15)
+    at defaultResolveImpl (node:internal/modules/cjs/loader:1059:19)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1064:22)
+    at Module._load (node:internal/modules/cjs/loader:1227:37)
+    at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:245:24)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47 {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: []
+}
+
+Node.js v24.11.1
+
+ Error  The application exited with code 1. Waiting for file changes before restarting...
+
+[31m[Nest] 14176  - [39m11/25/2026, 6:53:08 PM [31m  ERROR[39m [38;5;3m[ExceptionHandler] [39mUnknownDependenciesException [Error]: Nest can't resolve dependencies of the LangChainOllamaChatModel (?). Please make sure that the argument OsCommandsService at index [0] is available in the ChatModule module.
+
+Potential solutions:
+- Is ChatModule a valid NestJS module?
+- If OsCommandsService is a provider, is it part of the current ChatModule?
+- If OsCommandsService is exported from a separate @Module, is that module imported within ChatModule?
+  @Module({
+    imports: [ /* the Module containing OsCommandsService */ ]
+  })
+
+For more common dependency resolution issues, see: https://docs.nestjs.com/faq/common-errors
+    at Injector.lookupComponentInParentModules (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/[4m.bun[24m/@nestjs+core@12.5.0+19f011bba4686730/node_modules/[4m@nestjs/core[24m/injector/injector.js:471:19) {
+  type: [32m'LangChainOllamaChatModel'[39m,
+  context: {
+    index: [33m0[39m,
+    dependencies: [
+      [36m[class OsCommandsService][39m
+    ],
+    name: [36m[class OsCommandsService][39m
+  },
+  metadata: {
+    id: [32m'b91adbcdf901efced8904'[39m
+  },
+  moduleRef: {
+    id: [32m'232976b985fadeca0c630'[39m
+  }
+}
+
+ Error  The application exited with code 1. Waiting for file changes before restarting...
+
+[31m[Nest] 11084  - [39m11/25/2026, 6:53:43 PM [31m  ERROR[39m [38;5;3m[ExceptionHandler] [39mUnknownDependenciesException [Error]: Nest can't resolve dependencies of the LangChainOllamaChatModel (?). Please make sure that the argument OsCommandsService at index [0] is available in the ChatModule module.
+
+Potential solutions:
+- Is ChatModule a valid NestJS module?
+- If OsCommandsService is a provider, is it part of the current ChatModule?
+- If OsCommandsService is exported from a separate @Module, is that module imported within ChatModule?
+  @Module({
+    imports: [ /* the Module containing OsCommandsService */ ]
+  })
+
+For more common dependency resolution issues, see: https://docs.nestjs.com/faq/common-errors
+    at Injector.lookupComponentInParentModules (file:///C:/Users/Administrator/Desktop/modulo-6-Coders-University/my-turborepo/node_modules/[4m.bun[24m/@nestjs+core@12.5.0+19f011bba4686730/node_modules/[4m@nestjs/core[24m/injector/injector.js:471:19) {
+  type: [32m'LangChainOllamaChatModel'[39m,
+  context: {
+    index: [33m0[39m,
+    dependencies: [
+      [36m[class OsCommandsService][39m
+    ],
+    name: [36m[class OsCommandsService][39m
+  },
+  metadata: {
+    id: [32m'62e8013854149233535ca'[39m
+  },
+  moduleRef: {
+    id: [32m'473c38d0dddf5a9d9f65f'[39m
+  }
+}
+
+ Error  The application exited with code 1. Waiting for file changes before restarting...
+
+
+ Error  The application exited with code 4294967295. Waiting for file changes before restarting...
+
+
+ Error  The application exited with code 4294967295. Waiting for file changes before restarting...
+
