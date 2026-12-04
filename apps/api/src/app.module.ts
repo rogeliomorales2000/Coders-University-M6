@@ -3,6 +3,7 @@ import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { AgentApprovalsModule } from './agent-approvals/agent-approvals.module.js';
 import { AgentsModule } from './agents/agents.module.js';
+import { ApiKeysModule } from './api-keys/api-keys.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -17,6 +18,7 @@ import { WebSearchModule } from './web-search/web-search.module.js';
 @Module({
   imports: [
     AuthModule,
+    ApiKeysModule,
     AgentsModule,
     AgentApprovalsModule,
     ChatModule,

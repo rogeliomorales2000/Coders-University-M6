@@ -192,14 +192,17 @@ Não versione segredos; use variáveis de ambiente ou segredos do CI.
 O `apps/api` expõe um servidor MCP (Model Context Protocol) via **HTTP** (Streamable HTTP) com tools para operar agentes.
 
 - **Endpoint:** `POST /mcp` (e métodos suportados pelo transporte Streamable HTTP). URL local: `http://localhost:8080/mcp` (ou a porta definida em `PORT`).
-- **Autenticação (obrigatória):** header `x-api-key` com o valor de `MCP_SERVER_API_KEY`. Sem chave válida, a API retorna 401.
-- **Variáveis de ambiente:** `MCP_SERVER_API_KEY` (definida em `apps/api/.env`; sem valor no repo). Exemplo em `apps/api/.env.example`.
+- **Autenticação (obrigatória):** duas formas (precedência):
+  1. **Bearer API key (conta):** header `Authorization: Bearer <api_key>`. A chave é criada em `POST /api-keys` (autenticado por JWT/cookie) e validada no banco (hash SHA-256, não revogada, não expirada). Se `Authorization: Bearer ...` for enviado e a chave for inválida/revogada/expirada, a API retorna **401** (sem fallback para o método env).
+  2. **Chave de ambiente (legado):** header `x-api-key` com `MCP_SERVER_API_KEY`. Usado **apenas** quando não há Bearer válido no fluxo acima. Sem credencial válida aplicável, retorna 401.
+- **Variáveis de ambiente:** `MCP_SERVER_API_KEY` (em `apps/api/.env`). Exemplo em `apps/api/.env.example`.
+- **API Keys (conta):** `GET /api-keys`, `POST /api-keys` (retorna `secret` uma única vez), `DELETE /api-keys/:id` (revoga). TTL **15 minutos**; limite de **10** chaves utilizáveis por usuário (`revokedAt IS NULL` e `expiresAt > now`). UI em `apps/web` (menu “API Keys”).
 - **Tools expostas (MVP):**
   - `agents_list` — lista agentes (`q`, `status`, `triggerType`, `page`, `pageSize`), retorno alinhado a `GET /agents` (`data` + `meta`).
   - `agents_create` — cria agente (campos equivalentes a `POST /agents`, com `config` opcional inicial).
   - `agents_update` — atualiza agente (`id` + campos permitidos: `name`, `description`, `instructions`, `status`), equivalente a `PATCH /agents/:id`.
-- **Exemplo (cliente MCP):** configure um cliente MCP apontando para `http://localhost:8080/mcp` e envie o header `x-api-key: <MCP_SERVER_API_KEY>`.
-- **Observação:** transporte definido como Streamable HTTP (stateless). Se precisar de SSE/stdio, abrir spec/ADR futura.
+- **Exemplo (cliente MCP):** `Authorization: Bearer <api_key>` apontando para `http://localhost:8080/mcp` (ou `x-api-key` apenas em cenários legados sem Bearer).
+- **Observação:** transporte Streamable HTTP (stateless).
 
 ## 7. Turborepo
 

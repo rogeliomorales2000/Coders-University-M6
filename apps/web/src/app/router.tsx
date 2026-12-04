@@ -102,6 +102,13 @@ export const router = createBrowserRouter([
         },
       },
       {
+        path: "api-keys",
+        lazy: async () => {
+          const { ApiKeysPage } = await import("@/routes/api-keys-page");
+          return { Component: ApiKeysPage };
+        },
+      },
+      {
         path: "*",
         element: <NotFoundRoute />,
       },

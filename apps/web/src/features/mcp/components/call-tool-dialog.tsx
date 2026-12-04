@@ -109,7 +109,8 @@ export function CallToolDialog({
                   placeholder="ex: get_issues"
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  Dica: use “Testar conexão” primeiro para ver as tools disponíveis, ou digite o nome manualmente.
+                  Dica: use “Testar conexão” primeiro para ver as tools
+                  disponíveis, ou digite o nome manualmente.
                 </p>
               </>
             )}
@@ -128,16 +129,23 @@ export function CallToolDialog({
         </div>
 
         {error ? (
-          <div role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+          <div
+            role="alert"
+            className="rounded-md bg-destructive/10 p-3 text-sm text-destructive"
+          >
             {error}
           </div>
         ) : null}
 
         {result !== null ? (
           <div className="rounded-md border border-border bg-muted/30 p-3">
-            <p className="mb-2 text-[11px] font-medium text-muted-foreground">Resultado:</p>
+            <p className="mb-2 text-[11px] font-medium text-muted-foreground">
+              Resultado:
+            </p>
             <pre className="max-h-64 overflow-auto text-[12px]">
-              {typeof result === "string" ? result : JSON.stringify(result, null, 2)}
+              {typeof result === "string"
+                ? result
+                : JSON.stringify(result, null, 2)}
             </pre>
           </div>
         ) : null}
@@ -146,7 +154,10 @@ export function CallToolDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Fechar
           </Button>
-          <Button onClick={handleCall} disabled={isPending || !server || !toolName.trim()}>
+          <Button
+            onClick={handleCall}
+            disabled={isPending || !server || !toolName.trim()}
+          >
             {isPending ? (
               <Loader2 className="animate-spin" aria-hidden="true" />
             ) : (

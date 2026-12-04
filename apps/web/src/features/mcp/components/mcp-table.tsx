@@ -20,7 +20,13 @@ interface McpTableProps {
   onDelete: (server: McpServer) => void;
 }
 
-export function McpTable({ servers, onEdit, onTest, onCallTool, onDelete }: McpTableProps) {
+export function McpTable({
+  servers,
+  onEdit,
+  onTest,
+  onCallTool,
+  onDelete,
+}: McpTableProps) {
   return (
     <Table>
       <TableCaption className="sr-only">

@@ -29,12 +29,18 @@ import {
   EmailAlreadyInUseError,
   InvalidCredentialsError,
 } from '../auth/domain/auth.errors.js';
+import {
+  ApiKeyAlreadyRevokedError,
+  ApiKeyLimitExceededError,
+  ApiKeyNotFoundError,
+} from '../api-keys/domain/api-key.errors.js';
 
 const STATUS_BY_ERROR = new Map<unknown, number>([
   [AgentNotFoundError, HttpStatus.NOT_FOUND],
   [AgentConfigNotFoundError, HttpStatus.NOT_FOUND],
   [ConversationNotFoundError, HttpStatus.NOT_FOUND],
   [McpServerNotFoundError, HttpStatus.NOT_FOUND],
+  [ApiKeyNotFoundError, HttpStatus.NOT_FOUND],
   [EmailAlreadyInUseError, HttpStatus.CONFLICT],
   [InvalidCredentialsError, HttpStatus.UNAUTHORIZED],
   [AgentNameConflictError, HttpStatus.CONFLICT],
@@ -43,6 +49,8 @@ const STATUS_BY_ERROR = new Map<unknown, number>([
   [AgentInactiveError, HttpStatus.CONFLICT],
   [AgentWithoutActiveConfigError, HttpStatus.CONFLICT],
   [ConversationBusyError, HttpStatus.CONFLICT],
+  [ApiKeyAlreadyRevokedError, HttpStatus.CONFLICT],
+  [ApiKeyLimitExceededError, HttpStatus.CONFLICT],
   [ChatModelUnavailableError, HttpStatus.SERVICE_UNAVAILABLE],
   [ChatModelError, HttpStatus.BAD_GATEWAY],
   [McpConnectionError, HttpStatus.BAD_GATEWAY],
@@ -72,6 +80,9 @@ const MESSAGE_BY_STATUS: Record<number, string> = {
   McpConnectionError,
   EmailAlreadyInUseError,
   InvalidCredentialsError,
+  ApiKeyNotFoundError,
+  ApiKeyAlreadyRevokedError,
+  ApiKeyLimitExceededError,
 )
 export class DomainExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(DomainExceptionFilter.name);
