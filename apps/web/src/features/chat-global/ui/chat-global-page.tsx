@@ -52,9 +52,8 @@ export function ChatGlobalPage() {
   const [currentAgent, setCurrentAgent] = useState<CurrentGlobalAgent | null>(
     null,
   );
-  const [manualAgent, setManualAgent] = useState<ManualAgentOption | null>(
-    null,
-  );
+  const [preferredAgent, setPreferredAgent] =
+    useState<CurrentGlobalAgent | null>(null);
   const [availableAgents, setAvailableAgents] = useState<ManualAgentOption[]>(
     [],
   );
@@ -114,7 +113,7 @@ export function ChatGlobalPage() {
     conversationIds.current.clear();
     setThread([]);
     setCurrentAgent(null);
-    setManualAgent(null);
+    setPreferredAgent(null);
     setDraft("");
     setError(null);
   }
@@ -152,16 +151,12 @@ export function ChatGlobalPage() {
     setIsRouting(true);
 
     try {
-      const selectedAgent = manualAgent
-        ? { id: manualAgent.id, name: manualAgent.name }
-        : await (async () => {
-            const route = await routeChatPrompt({
-              prompt: content,
-              currentAgentId: currentAgent?.id,
-              history,
-            });
-            return { id: route.agentId, name: route.agentName };
-          })();
+      const route = await routeChatPrompt({
+        prompt: content,
+        currentAgentId: (preferredAgent ?? currentAgent)?.id,
+        history,
+      });
+      const selectedAgent = { id: route.agentId, name: route.agentName };
 
       if (controller.signal.aborted || !mountedRef.current) return;
 
@@ -301,7 +296,7 @@ export function ChatGlobalPage() {
   }
 
   async function copyAgentSlug() {
-    const value = manualAgent?.id ?? currentAgent?.id ?? "/chat";
+    const value = (preferredAgent ?? currentAgent)?.id ?? "/chat";
     try {
       await navigator.clipboard.writeText(value);
     } catch {
@@ -377,9 +372,12 @@ export function ChatGlobalPage() {
           isStreaming={isStreaming}
           commandHandlers={commandHandlers}
           availableAgents={availableAgents}
-          onSelectManualAgent={setManualAgent}
-          manualAgentName={manualAgent?.name ?? null}
-          onClearManualAgent={() => setManualAgent(null)}
+          onSelectPreferredAgent={(agent) => {
+            setPreferredAgent({ id: agent.id, name: agent.name });
+            setCurrentAgent({ id: agent.id, name: agent.name });
+          }}
+          preferredAgentName={preferredAgent?.name ?? null}
+          onClearPreferredAgent={() => setPreferredAgent(null)}
         />
       </div>
     </div>

@@ -209,9 +209,9 @@ describe("ChatComposer slash commands", () => {
     expect(textarea).toHaveValue("");
   });
 
-  it("abre o picker de agentes ao selecionar /agentes e permite chamar um agente manualmente", async () => {
+  it("abre o picker de agentes ao selecionar /agentes e permite escolher um agente preferido", async () => {
     const user = userEvent.setup();
-    const onSelectManualAgent = vi.fn();
+    const onSelectPreferredAgent = vi.fn();
     function Harness() {
       const [value, setValue] = useState("");
       return (
@@ -227,7 +227,7 @@ describe("ChatComposer slash commands", () => {
             { id: "a1", name: "Suporte", description: "Ajuda clientes" },
             { id: "a2", name: "Vendas", description: "Ajuda vendas" },
           ]}
-          onSelectManualAgent={onSelectManualAgent}
+          onSelectPreferredAgent={onSelectPreferredAgent}
         />
       );
     }
@@ -251,7 +251,7 @@ describe("ChatComposer slash commands", () => {
 
     await user.keyboard("{Enter}");
 
-    expect(onSelectManualAgent).toHaveBeenCalledWith({
+    expect(onSelectPreferredAgent).toHaveBeenCalledWith({
       id: "a2",
       name: "Vendas",
       description: "Ajuda vendas",

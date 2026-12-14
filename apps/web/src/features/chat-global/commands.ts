@@ -32,7 +32,7 @@ export const GLOBAL_CHAT_COMMANDS: readonly SlashCommandDefinition[] = [
   {
     id: "go-agents",
     name: "agentes",
-    description: "Ir para a lista de agentes",
+    description: "Chamar agente (filtrar/selecionar; roteador continua ativo)",
     requiresArgs: false,
   },
   {

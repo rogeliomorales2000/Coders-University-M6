@@ -95,7 +95,7 @@ Permitir que o operador dispare comandos do chat global digitando `/` no compose
 - **RF-06** — `Escape` fecha o popup sem modificar o texto.
 - **RF-07** — Clique em um item seleciona o comando.
 - **RF-08** — Ao selecionar: substituir o draft pelo comando; se `requiresArgs=false`, executar a ação do comando imediatamente e limpar o input; se `requiresArgs=true`, preencher `/<name> ` e manter foco/cursor ao final para o usuário completar.
-- **RF-09** — Registrar comandos locais (sem argumentos) com nome/descrição pt-BR e handler por id: `/nova` (nova conversa, equivalente a `startNewConversation()`), `/clear` (limpa o input), `/agentes` (navega para `/agents`), `/model` (navega para `/agents`), `/retry` (reenvia a última mensagem do usuário, quando houver e sem busy), `/slug` (copia o id do agente atual ou `/chat`).
+- **RF-09** — Registrar comandos locais (sem argumentos) com nome/descrição pt-BR e handler por id: `/nova` (nova conversa, equivalente a `startNewConversation()`), `/clear` (limpa o input), `/agentes` (abre picker de agentes ativos, filtra por nome e define agente preferido; o roteador continua ativo), `/model` (navega para `/agents`), `/retry` (reenvia a última mensagem do usuário, quando houver e sem busy), `/slug` (copia o id do agente atual ou `/chat`).
 - **RF-10** — O registro de comandos deve ser local, estático e tipado (estrutura única que define nome, descrição, `requiresArgs` e handler), permitindo adicionar novos comandos sem alterar a lógica do popup.
 - **RF-11** — Enquanto `isRouting` ou `isStreaming` for verdadeiro, comandos cuja ação conflita com o estado busy (incluindo `/nova`) não devem ser executados; o comportamento deve ser consistente com o botão `+` (desabilitado em busy).
 - **RF-12** — O popup fecha ao perder o contexto de comando (input não começa mais com `/` no primeiro token, ou cursor saiu do primeiro token).
@@ -223,7 +223,7 @@ Origem: entrevista `feature-concept` (2026-12-14) + confirmação do solicitante
 2. **Quais comandos iniciais?**
    - Pergunta: quais comandos entram na entrega?
    - Resposta: **apenas `/nova`** (MVP), com registro preparado para novos comandos.
-   - Atualização (follow-up, 2026-12-14): solicitada inclusão de `/clear`, `/agentes`, `/model`, `/retry`, `/slug`. Defaults aplicados: `/clear` limpa o input; `/agentes` e `/model` navegam para `/agents`; `/retry` reenvia a última mensagem do usuário; `/slug` copia o id do agente atual (ou `/chat`).
+   - Atualização (follow-up, 2026-12-14): solicitada inclusão de `/clear`, `/agentes`, `/model`, `/retry`, `/slug`. Defaults aplicados: `/clear` limpa o input; `/agentes` abre picker de agentes e define agente preferido (roteador continua ativo); `/model` navega para `/agents`; `/retry` reenvia a última mensagem do usuário; `/slug` copia o id do agente atual (ou `/chat`).
 3. **O que "selecionar e completar" faz?**
    - Pergunta: preencher só, ou preencher e executar?
    - Resposta: **A — completar o comando no input; se não exige argumentos, executa imediatamente; se exige argumentos, posiciona cursor após o comando para completar**.

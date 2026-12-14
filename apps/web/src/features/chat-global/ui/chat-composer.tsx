@@ -42,9 +42,9 @@ interface ChatComposerProps {
   /** Handlers keyed by SlashCommandDefinition.id. */
   commandHandlers?: Partial<Record<string, () => void>>;
   availableAgents?: ManualAgentOption[];
-  onSelectManualAgent?: (agent: ManualAgentOption) => void;
-  manualAgentName?: string | null;
-  onClearManualAgent?: () => void;
+  onSelectPreferredAgent?: (agent: ManualAgentOption) => void;
+  preferredAgentName?: string | null;
+  onClearPreferredAgent?: () => void;
 }
 
 function formattedLimit() {
@@ -81,9 +81,9 @@ export function ChatComposer({
   className,
   commandHandlers,
   availableAgents = [],
-  onSelectManualAgent,
-  manualAgentName,
-  onClearManualAgent,
+  onSelectPreferredAgent,
+  preferredAgentName,
+  onClearPreferredAgent,
 }: ChatComposerProps) {
   const inputId = useId();
   const hintId = useId();
@@ -217,7 +217,7 @@ export function ChatComposer({
     onChange("");
     setCursor(0);
     setActiveIndex(0);
-    onSelectManualAgent?.(agent);
+    onSelectPreferredAgent?.(agent);
     focusTextarea(0);
   }
 
@@ -405,15 +405,15 @@ export function ChatComposer({
                 >
                   <Plus />
                 </Button>
-                {manualAgentName ? (
+                {preferredAgentName ? (
                   <button
                     type="button"
-                    onClick={onClearManualAgent}
+                    onClick={onClearPreferredAgent}
                     className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-1 font-mono text-[10px] text-primary"
-                    title="Remover agente manual"
+                    title="Remover agente preferido (o roteador volta a escolher livremente)"
                   >
                     <Bot className="size-3" />
-                    {manualAgentName}
+                    {preferredAgentName}
                   </button>
                 ) : null}
                 <span
@@ -464,8 +464,8 @@ export function ChatComposer({
               <Spinner className="size-3" />
               Escolhendo o agente certo...
             </>
-          ) : manualAgentName ? (
-            `Modo manual: mensagens vão direto para ${manualAgentName}.`
+          ) : preferredAgentName ? (
+            `Modo manual: mensagens vão direto para ${preferredAgentName}.`
           ) : (
             "Enter envia · Shift+Enter quebra linha · agente escolhido automaticamente"
           )}
