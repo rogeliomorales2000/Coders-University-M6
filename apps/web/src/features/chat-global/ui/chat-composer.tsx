@@ -1,4 +1,4 @@
-﻿import { Plus, Send, Square } from "lucide-react";
+﻿import { Bot, Plus, Send, Square } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -24,6 +24,12 @@ import {
   getSlashCommandOptionId,
 } from "./slash-command-popup";
 
+export interface ManualAgentOption {
+  id: string;
+  name: string;
+  description?: string | null;
+}
+
 interface ChatComposerProps {
   value: string;
   onChange: (value: string) => void;
@@ -35,6 +41,10 @@ interface ChatComposerProps {
   className?: string;
   /** Handlers keyed by SlashCommandDefinition.id. */
   commandHandlers?: Partial<Record<string, () => void>>;
+  availableAgents?: ManualAgentOption[];
+  onSelectManualAgent?: (agent: ManualAgentOption) => void;
+  manualAgentName?: string | null;
+  onClearManualAgent?: () => void;
 }
 
 function formattedLimit() {
@@ -44,6 +54,20 @@ function formattedLimit() {
 function getFirstTokenEnd(value: string) {
   const whitespaceIndex = value.search(/\s/);
   return whitespaceIndex === -1 ? value.length : whitespaceIndex;
+}
+
+type PopupItem =
+  | { kind: "command"; command: ResolvedSlashCommand }
+  | { kind: "agent"; agent: ManualAgentOption };
+
+function getAgentPickerQuery(value: string, cursor: number) {
+  if (!value.toLowerCase().startsWith("/agentes")) return null;
+  const rest = value.slice("/agentes".length);
+  if (rest === "") return { active: true, query: "" };
+  if (!rest.startsWith(" ")) return null;
+  const queryStart = "/agentes ".length;
+  if (cursor < queryStart) return null;
+  return { active: true, query: value.slice(queryStart, cursor).trimStart() };
 }
 
 export function ChatComposer({
@@ -56,6 +80,10 @@ export function ChatComposer({
   isStreaming,
   className,
   commandHandlers,
+  availableAgents = [],
+  onSelectManualAgent,
+  manualAgentName,
+  onClearManualAgent,
 }: ChatComposerProps) {
   const inputId = useId();
   const hintId = useId();
@@ -77,8 +105,9 @@ export function ChatComposer({
 
     return GLOBAL_CHAT_COMMANDS.map((command) => {
       const run = handlers[command.id];
+      const hasAction = typeof run === "function" || command.id === "go-agents";
       const enabled =
-        typeof run === "function" &&
+        hasAction &&
         (command.id === "new-conversation" || command.id === "retry-last"
           ? !isBusy
           : true);
@@ -91,21 +120,38 @@ export function ChatComposer({
     });
   }, [commandHandlers, isBusy, onChange, onNewConversation]);
 
-  const inSlashContext = isSlashCommandContext(value, cursor);
-  const query = inSlashContext
+  const agentPicker = getAgentPickerQuery(value, cursor);
+  const inSlashContext = !agentPicker && isSlashCommandContext(value, cursor);
+  const commandQuery = inSlashContext
     ? value.slice(0, Math.min(cursor, getFirstTokenEnd(value)))
     : "";
+
   const filteredCommands = useMemo(
-    () => (inSlashContext ? filterSlashCommands(resolvedCommands, query) : []),
-    [inSlashContext, query, resolvedCommands],
+    () =>
+      inSlashContext ? filterSlashCommands(resolvedCommands, commandQuery) : [],
+    [inSlashContext, commandQuery, resolvedCommands],
   );
-  const isPopupOpen = inSlashContext && filteredCommands.length > 0;
+
+  const filteredAgents = useMemo(() => {
+    if (!agentPicker) return [];
+    const q = agentPicker.query.toLowerCase();
+    return availableAgents.filter((agent) =>
+      q ? agent.name.toLowerCase().includes(q) : true,
+    );
+  }, [agentPicker, availableAgents]);
+
+  const items: PopupItem[] = agentPicker
+    ? filteredAgents.map((agent) => ({ kind: "agent", agent }))
+    : filteredCommands.map((command) => ({ kind: "command", command }));
+
+  const isPopupOpen =
+    items.length > 0 && (Boolean(agentPicker) || inSlashContext);
   const canSubmit =
     value.trim().length > 0 && !overLimit && !isBusy && !isPopupOpen;
 
   useEffect(() => {
     setActiveIndex(0);
-  }, [query, isPopupOpen]);
+  }, [commandQuery, agentPicker?.query, isPopupOpen]);
 
   useEffect(() => {
     if (!isPopupOpen) return;
@@ -114,8 +160,6 @@ export function ChatComposer({
       const target = event.target;
       if (!(target instanceof Node)) return;
       if (!rootRef.current?.contains(target)) {
-        // Close by moving cursor outside command context via state: easiest is to blur context by collapsing cursor after token.
-        // We keep text intact and just hide popup by setting cursor to an invalid command context position.
         setCursor(-1);
       }
     }
@@ -125,7 +169,6 @@ export function ChatComposer({
   }, [isPopupOpen]);
 
   function closePopup() {
-    // Move cursor to end-of-first-token marker in state to break command context without changing text.
     setCursor(-1);
     setActiveIndex(0);
   }
@@ -141,6 +184,18 @@ export function ChatComposer({
 
   function selectCommand(command: ResolvedSlashCommand) {
     if (!command.enabled) return;
+
+    if (command.id === "go-agents") {
+      // Enter agent picker mode: keep "/agentes " in input.
+      const nextValue = "/agentes ";
+      onChange(nextValue);
+      setCursor(nextValue.length);
+      setActiveIndex(0);
+      focusTextarea(nextValue.length);
+      command.run?.();
+      // run for go-agents is no-op in manual mode; actual selection happens via agent picker.
+      return;
+    }
 
     if (command.requiresArgs) {
       const nextValue = `/${command.name} `;
@@ -158,6 +213,21 @@ export function ChatComposer({
     focusTextarea(0);
   }
 
+  function selectAgent(agent: ManualAgentOption) {
+    onChange("");
+    setCursor(0);
+    setActiveIndex(0);
+    onSelectManualAgent?.(agent);
+    focusTextarea(0);
+  }
+
+  function selectActiveItem() {
+    const item = items[activeIndex] ?? items[0];
+    if (!item) return;
+    if (item.kind === "agent") selectAgent(item.agent);
+    else selectCommand(item.command);
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (canSubmit) onSubmit();
@@ -167,30 +237,27 @@ export function ChatComposer({
     if (isPopupOpen) {
       if (event.key === "ArrowDown") {
         event.preventDefault();
-        setActiveIndex((current) => (current + 1) % filteredCommands.length);
+        setActiveIndex((current) => (current + 1) % items.length);
         return;
       }
 
       if (event.key === "ArrowUp") {
         event.preventDefault();
         setActiveIndex(
-          (current) =>
-            (current - 1 + filteredCommands.length) % filteredCommands.length,
+          (current) => (current - 1 + items.length) % items.length,
         );
         return;
       }
 
       if (event.key === "Enter" && !event.nativeEvent.isComposing) {
         event.preventDefault();
-        const command = filteredCommands[activeIndex] ?? filteredCommands[0];
-        if (command) selectCommand(command);
+        selectActiveItem();
         return;
       }
 
       if (event.key === "Tab") {
         event.preventDefault();
-        const command = filteredCommands[activeIndex] ?? filteredCommands[0];
-        if (command) selectCommand(command);
+        selectActiveItem();
         return;
       }
 
@@ -211,24 +278,77 @@ export function ChatComposer({
     }
   }
 
-  const activeCommand = isPopupOpen ? filteredCommands[activeIndex] : undefined;
-  const activeDescendant =
-    isPopupOpen && activeCommand
-      ? getSlashCommandOptionId(listboxId, activeCommand.id)
-      : undefined;
+  const activeItem = isPopupOpen ? items[activeIndex] : undefined;
+  const activeDescendant = activeItem
+    ? activeItem.kind === "command"
+      ? getSlashCommandOptionId(listboxId, activeItem.command.id)
+      : `${listboxId}-agent-${activeItem.agent.id}`
+    : undefined;
 
   return (
     <div className={cn("border-t border-border/70", className)}>
       <div className="safe-bottom mx-auto w-full max-w-3xl px-3 pt-3 sm:px-6">
         <div ref={rootRef} className="relative">
           {isPopupOpen ? (
-            <SlashCommandPopup
-              id={listboxId}
-              commands={filteredCommands}
-              activeIndex={activeIndex}
-              onSelect={selectCommand}
-              onActiveIndexChange={setActiveIndex}
-            />
+            agentPicker ? (
+              <div className="absolute right-0 bottom-full left-0 z-20 mb-2 px-1">
+                <div className="overflow-hidden rounded-xl border border-border bg-card/96 shadow-[0_-10px_40px_rgba(0,0,0,0.32)] backdrop-blur-md">
+                  <div className="flex items-center gap-2 border-b border-border/70 px-3 py-2">
+                    <Bot className="size-3 text-primary" aria-hidden="true" />
+                    <span className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
+                      Agentes
+                    </span>
+                  </div>
+                  <ul
+                    id={listboxId}
+                    role="listbox"
+                    aria-label="Agentes disponíveis"
+                    className="max-h-64 overflow-y-auto p-1.5"
+                  >
+                    {filteredAgents.map((agent, index) => {
+                      const active = index === activeIndex;
+                      const optionId = `${listboxId}-agent-${agent.id}`;
+                      return (
+                        <li key={agent.id} role="presentation">
+                          <button
+                            id={optionId}
+                            type="button"
+                            role="option"
+                            aria-selected={active}
+                            onMouseDown={(event) => {
+                              event.preventDefault();
+                              selectAgent(agent);
+                            }}
+                            onMouseEnter={() => setActiveIndex(index)}
+                            className={cn(
+                              "flex w-full items-start gap-3 rounded-lg px-2.5 py-2.5 text-left transition-colors",
+                              active
+                                ? "bg-primary/12 text-foreground"
+                                : "text-foreground hover:bg-muted/60",
+                            )}
+                          >
+                            <span className="mt-0.5 min-w-14 font-mono text-[12px] font-medium text-primary">
+                              @{agent.name}
+                            </span>
+                            <span className="min-w-0 flex-1 text-[12px] leading-snug text-muted-foreground">
+                              {agent.description || "Agente disponível"}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </div>
+            ) : (
+              <SlashCommandPopup
+                id={listboxId}
+                commands={filteredCommands}
+                activeIndex={activeIndex}
+                onSelect={selectCommand}
+                onActiveIndexChange={setActiveIndex}
+              />
+            )
           ) : null}
 
           <form
@@ -285,6 +405,17 @@ export function ChatComposer({
                 >
                   <Plus />
                 </Button>
+                {manualAgentName ? (
+                  <button
+                    type="button"
+                    onClick={onClearManualAgent}
+                    className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-1 font-mono text-[10px] text-primary"
+                    title="Remover agente manual"
+                  >
+                    <Bot className="size-3" />
+                    {manualAgentName}
+                  </button>
+                ) : null}
                 <span
                   className={cn(
                     "font-mono text-[10px] text-muted-foreground/70",
@@ -333,6 +464,8 @@ export function ChatComposer({
               <Spinner className="size-3" />
               Escolhendo o agente certo...
             </>
+          ) : manualAgentName ? (
+            `Modo manual: mensagens vão direto para ${manualAgentName}.`
           ) : (
             "Enter envia · Shift+Enter quebra linha · agente escolhido automaticamente"
           )}

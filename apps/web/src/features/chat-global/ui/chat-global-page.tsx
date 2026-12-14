@@ -1,6 +1,8 @@
 ﻿import { ArrowLeft, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { listAgents } from "@/features/agents/api/agents.api";
+import type { AgentSummary } from "@/features/agents/api/types";
 import {
   createConversation,
   streamAgentMessage,
@@ -17,7 +19,7 @@ import {
   type CurrentGlobalAgent,
   type GlobalChatMessage,
 } from "../types";
-import { ChatComposer } from "./chat-composer";
+import { ChatComposer, type ManualAgentOption } from "./chat-composer";
 import { ChatThread } from "./chat-thread";
 
 interface PageError {
@@ -50,6 +52,12 @@ export function ChatGlobalPage() {
   const [currentAgent, setCurrentAgent] = useState<CurrentGlobalAgent | null>(
     null,
   );
+  const [manualAgent, setManualAgent] = useState<ManualAgentOption | null>(
+    null,
+  );
+  const [availableAgents, setAvailableAgents] = useState<ManualAgentOption[]>(
+    [],
+  );
   const [isRouting, setIsRouting] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<PageError | null>(null);
@@ -74,6 +82,31 @@ export function ChatGlobalPage() {
     };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadAgents() {
+      try {
+        const result = await listAgents({ status: "ACTIVE", pageSize: 100 });
+        if (cancelled) return;
+        setAvailableAgents(
+          result.data.map((agent: AgentSummary) => ({
+            id: agent.id,
+            name: agent.name,
+            description: agent.description,
+          })),
+        );
+      } catch {
+        // Picker is optional; chat can still work without the preloaded list.
+      }
+    }
+
+    void loadAgents();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   function startNewConversation() {
     if (isBusy) return;
 
@@ -81,6 +114,7 @@ export function ChatGlobalPage() {
     conversationIds.current.clear();
     setThread([]);
     setCurrentAgent(null);
+    setManualAgent(null);
     setDraft("");
     setError(null);
   }
@@ -118,26 +152,27 @@ export function ChatGlobalPage() {
     setIsRouting(true);
 
     try {
-      const route = await routeChatPrompt({
-        prompt: content,
-        currentAgentId: currentAgent?.id,
-        history,
-      });
+      const selectedAgent = manualAgent
+        ? { id: manualAgent.id, name: manualAgent.name }
+        : await (async () => {
+            const route = await routeChatPrompt({
+              prompt: content,
+              currentAgentId: currentAgent?.id,
+              history,
+            });
+            return { id: route.agentId, name: route.agentName };
+          })();
 
       if (controller.signal.aborted || !mountedRef.current) return;
 
-      const selectedAgent = {
-        id: route.agentId,
-        name: route.agentName,
-      };
       setCurrentAgent(selectedAgent);
 
-      let conversationId = conversationIds.current.get(route.agentId);
+      let conversationId = conversationIds.current.get(selectedAgent.id);
 
       if (!conversationId) {
-        const conversation = await createConversation(route.agentId);
+        const conversation = await createConversation(selectedAgent.id);
         conversationId = conversation.id;
-        conversationIds.current.set(route.agentId, conversationId);
+        conversationIds.current.set(selectedAgent.id, conversationId);
       }
 
       if (controller.signal.aborted || !mountedRef.current) return;
@@ -150,15 +185,15 @@ export function ChatGlobalPage() {
           id: assistantId,
           role: "ASSISTANT",
           content: "",
-          agentId: route.agentId,
-          agentName: route.agentName,
+          agentId: selectedAgent.id,
+          agentName: selectedAgent.name,
           status: "STREAMING",
         },
       ]);
       setIsRouting(false);
       setIsStreaming(true);
 
-      await streamAgentMessage(route.agentId, conversationId, content, {
+      await streamAgentMessage(selectedAgent.id, conversationId, content, {
         signal: controller.signal,
         onEvent: (event) => {
           if (!mountedRef.current) return;
@@ -266,7 +301,7 @@ export function ChatGlobalPage() {
   }
 
   async function copyAgentSlug() {
-    const value = currentAgent?.id ?? "/chat";
+    const value = manualAgent?.id ?? currentAgent?.id ?? "/chat";
     try {
       await navigator.clipboard.writeText(value);
     } catch {
@@ -275,7 +310,7 @@ export function ChatGlobalPage() {
   }
 
   const commandHandlers = {
-    "go-agents": () => navigate("/agents"),
+    "go-agents": () => undefined,
     "go-model": () => navigate("/agents"),
     "retry-last": retryLastMessage,
     "copy-slug": () => void copyAgentSlug(),
@@ -341,6 +376,10 @@ export function ChatGlobalPage() {
           isRouting={isRouting}
           isStreaming={isStreaming}
           commandHandlers={commandHandlers}
+          availableAgents={availableAgents}
+          onSelectManualAgent={setManualAgent}
+          manualAgentName={manualAgent?.name ?? null}
+          onClearManualAgent={() => setManualAgent(null)}
         />
       </div>
     </div>

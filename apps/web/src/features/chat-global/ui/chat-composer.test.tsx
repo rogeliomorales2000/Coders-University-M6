@@ -209,9 +209,9 @@ describe("ChatComposer slash commands", () => {
     expect(textarea).toHaveValue("");
   });
 
-  it("executa handler externo para comandos como /agentes", async () => {
+  it("abre o picker de agentes ao selecionar /agentes e permite chamar um agente manualmente", async () => {
     const user = userEvent.setup();
-    const goAgents = vi.fn();
+    const onSelectManualAgent = vi.fn();
     function Harness() {
       const [value, setValue] = useState("");
       return (
@@ -223,16 +223,39 @@ describe("ChatComposer slash commands", () => {
           onNewConversation={vi.fn()}
           isRouting={false}
           isStreaming={false}
-          commandHandlers={{ "go-agents": goAgents }}
+          availableAgents={[
+            { id: "a1", name: "Suporte", description: "Ajuda clientes" },
+            { id: "a2", name: "Vendas", description: "Ajuda vendas" },
+          ]}
+          onSelectManualAgent={onSelectManualAgent}
         />
       );
     }
 
     render(<Harness />);
-    await user.type(getTextarea(), "/agentes");
+    const textarea = getTextarea();
+    await user.type(textarea, "/agentes");
+
+    expect(
+      screen.getByRole("listbox", { name: "Agentes disponíveis" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: /Suporte/i }),
+    ).toBeInTheDocument();
+
+    await user.type(textarea, " ven");
+    expect(screen.getByRole("option", { name: /Vendas/i })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("option", { name: /Suporte/i }),
+    ).not.toBeInTheDocument();
+
     await user.keyboard("{Enter}");
 
-    expect(goAgents).toHaveBeenCalledTimes(1);
-    expect(getTextarea()).toHaveValue("");
+    expect(onSelectManualAgent).toHaveBeenCalledWith({
+      id: "a2",
+      name: "Vendas",
+      description: "Ajuda vendas",
+    });
+    expect(textarea).toHaveValue("");
   });
 });
