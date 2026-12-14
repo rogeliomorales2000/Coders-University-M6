@@ -23,6 +23,36 @@ export const GLOBAL_CHAT_COMMANDS: readonly SlashCommandDefinition[] = [
     description: "Iniciar uma nova conversa",
     requiresArgs: false,
   },
+  {
+    id: "clear-input",
+    name: "clear",
+    description: "Limpar o texto do campo de mensagem",
+    requiresArgs: false,
+  },
+  {
+    id: "go-agents",
+    name: "agentes",
+    description: "Ir para a lista de agentes",
+    requiresArgs: false,
+  },
+  {
+    id: "go-model",
+    name: "model",
+    description: "Abrir agentes para ver/configurar modelos",
+    requiresArgs: false,
+  },
+  {
+    id: "retry-last",
+    name: "retry",
+    description: "Reenviar a última mensagem",
+    requiresArgs: false,
+  },
+  {
+    id: "copy-slug",
+    name: "slug",
+    description: "Copiar o identificador do agente atual (ou /chat)",
+    requiresArgs: false,
+  },
 ] as const;
 
 export function filterSlashCommands(

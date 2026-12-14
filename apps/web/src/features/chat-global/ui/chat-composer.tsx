@@ -33,6 +33,8 @@ interface ChatComposerProps {
   isRouting: boolean;
   isStreaming: boolean;
   className?: string;
+  /** Handlers keyed by SlashCommandDefinition.id. */
+  commandHandlers?: Partial<Record<string, () => void>>;
 }
 
 function formattedLimit() {
@@ -53,6 +55,7 @@ export function ChatComposer({
   isRouting,
   isStreaming,
   className,
+  commandHandlers,
 }: ChatComposerProps) {
   const inputId = useId();
   const hintId = useId();
@@ -65,15 +68,28 @@ export function ChatComposer({
   const isBusy = isRouting || isStreaming;
   const overLimit = value.length > MAX_MESSAGE_LENGTH;
 
-  const resolvedCommands = useMemo<ResolvedSlashCommand[]>(
-    () =>
-      GLOBAL_CHAT_COMMANDS.map((command) => ({
+  const resolvedCommands = useMemo<ResolvedSlashCommand[]>(() => {
+    const handlers: Partial<Record<string, () => void>> = {
+      "new-conversation": onNewConversation,
+      "clear-input": () => onChange(""),
+      ...commandHandlers,
+    };
+
+    return GLOBAL_CHAT_COMMANDS.map((command) => {
+      const run = handlers[command.id];
+      const enabled =
+        typeof run === "function" &&
+        (command.id === "new-conversation" || command.id === "retry-last"
+          ? !isBusy
+          : true);
+
+      return {
         ...command,
-        enabled: command.id === "new-conversation" ? !isBusy : !isBusy || true,
-        run: command.id === "new-conversation" ? onNewConversation : undefined,
-      })),
-    [isBusy, onNewConversation],
-  );
+        enabled,
+        run,
+      };
+    });
+  }, [commandHandlers, isBusy, onChange, onNewConversation]);
 
   const inSlashContext = isSlashCommandContext(value, cursor);
   const query = inSlashContext

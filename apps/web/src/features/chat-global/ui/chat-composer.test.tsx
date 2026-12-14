@@ -85,14 +85,23 @@ describe("ChatComposer slash commands", () => {
 
     await user.type(getTextarea(), "/");
 
-    const option = screen.getByRole("option", { name: /\/nova/i });
-    expect(option).toHaveAttribute("aria-selected", "true");
+    const nova = screen.getByRole("option", { name: /\/nova/i });
+    const clear = screen.getByRole("option", { name: /\/clear/i });
+    expect(nova).toHaveAttribute("aria-selected", "true");
 
     await user.keyboard("{ArrowDown}");
-    expect(option).toHaveAttribute("aria-selected", "true");
+    expect(clear).toHaveAttribute("aria-selected", "true");
+    expect(nova).toHaveAttribute("aria-selected", "false");
 
     await user.keyboard("{ArrowUp}");
-    expect(option).toHaveAttribute("aria-selected", "true");
+    expect(nova).toHaveAttribute("aria-selected", "true");
+
+    // wrap-around para cima a partir do primeiro
+    await user.keyboard("{ArrowUp}");
+    expect(screen.getByRole("option", { name: /\/slug/i })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 
   it("seleciona com Enter, executa /nova e limpa o input sem enviar mensagem", async () => {
@@ -187,5 +196,43 @@ describe("ChatComposer slash commands", () => {
     await user.keyboard("{Enter}");
 
     expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("limpa o input com /clear", async () => {
+    const user = userEvent.setup();
+    render(<ComposerHarness />);
+
+    const textarea = getTextarea();
+    await user.type(textarea, "/clear");
+    await user.keyboard("{Enter}");
+
+    expect(textarea).toHaveValue("");
+  });
+
+  it("executa handler externo para comandos como /agentes", async () => {
+    const user = userEvent.setup();
+    const goAgents = vi.fn();
+    function Harness() {
+      const [value, setValue] = useState("");
+      return (
+        <ChatComposer
+          value={value}
+          onChange={setValue}
+          onSubmit={vi.fn()}
+          onStop={vi.fn()}
+          onNewConversation={vi.fn()}
+          isRouting={false}
+          isStreaming={false}
+          commandHandlers={{ "go-agents": goAgents }}
+        />
+      );
+    }
+
+    render(<Harness />);
+    await user.type(getTextarea(), "/agentes");
+    await user.keyboard("{Enter}");
+
+    expect(goAgents).toHaveBeenCalledTimes(1);
+    expect(getTextarea()).toHaveValue("");
   });
 });
