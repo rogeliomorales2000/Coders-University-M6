@@ -1,8 +1,8 @@
 import { ApiKeyLimitExceededError } from '../../domain/api-key.errors.js';
 import type { ApiKeyRepository } from '../../domain/api-key.repository.js';
 import {
-  API_KEY_TTL_MINUTES,
   generateApiKeySecret,
+  getApiKeyTtlMinutes,
 } from '../api-key-crypto.js';
 
 export type CreateApiKeyInput = {
@@ -30,7 +30,9 @@ export class CreateApiKeyUseCase {
     }
 
     const { secret, keyPrefix, keyHash } = generateApiKeySecret();
-    const expiresAt = new Date(now.getTime() + API_KEY_TTL_MINUTES * 60 * 1000);
+    const expiresAt = new Date(
+      now.getTime() + getApiKeyTtlMinutes() * 60 * 1000,
+    );
 
     const record = await this.repo.create({
       userId: input.userId,

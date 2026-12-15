@@ -5,6 +5,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import { CREDENTIAL_CIPHER } from '../mcp/domain/credential-cipher.js';
@@ -25,6 +26,7 @@ import {
   type ProposeAgentActionInput,
   type WebSearchPayload,
 } from './domain/agent-action-approval.js';
+import { AgentTelemetryService } from '../telemetry/application/agent-telemetry.service.js';
 
 const MAX_PAYLOAD_BYTES = 16 * 1024;
 const MAX_RESULT_BYTES = 64 * 1024;
@@ -64,6 +66,9 @@ export class AgentApprovalsService {
     private readonly credentialCipher: CredentialCipher,
     private readonly webSearchService: WebSearchService,
     private readonly delegationRegistry: DelegationExecutorRegistry,
+    @Optional()
+    @Inject(AgentTelemetryService)
+    private readonly telemetry?: AgentTelemetryService | null,
   ) {}
 
   async propose(input: ProposeAgentActionInput) {
@@ -94,6 +99,15 @@ export class AgentApprovalsService {
     this.logger.log(
       `Aprovação criada: ${created.id} (${created.type}) conversa=${created.conversationId}`,
     );
+    void this.telemetry?.emit({
+      agentId: created.agentId,
+      type: 'approval.requested',
+      payload: {
+        approvalId: created.id,
+        kind: 'action',
+        approvalType: created.type,
+      },
+    });
 
     return created;
   }
@@ -126,6 +140,11 @@ export class AgentApprovalsService {
     if (claimed.count === 0) {
       throw new ConflictException('Approval request was already resolved');
     }
+    void this.telemetry?.emit({
+      agentId: existing.agentId,
+      type: 'approval.approved',
+      payload: { approvalId: id, kind: 'action' },
+    });
 
     const start = Date.now();
 
@@ -197,9 +216,12 @@ export class AgentApprovalsService {
       await this.prisma.agentActionApprovalRequest.findUniqueOrThrow({
         where: { id },
       });
-
     this.logger.log(`Aprovação negada: ${id} por ${decidedBy}`);
-
+    void this.telemetry?.emit({
+      agentId: existing.agentId,
+      type: 'approval.denied',
+      payload: { approvalId: id, kind: 'action' },
+    });
     return updated;
   }
 

@@ -555,6 +555,107 @@ export const handlers = [
     return HttpResponse.json(present(agent), { status: 201 });
   }),
 
+  http.post("*/api/chat/route", async ({ request }) => {
+    await simulateLatency();
+    const body = await readBody(request);
+
+    if (!body) {
+      return badRequest(["O corpo da requisição deve ser um objeto JSON."]);
+    }
+    if (!hasOnlyKeys(body, ["prompt", "currentAgentId", "history"])) {
+      return badRequest(["O corpo da requisição contém campos desconhecidos."]);
+    }
+    if (typeof body.prompt !== "string" || !body.prompt.trim()) {
+      return badRequest(["Informe uma mensagem."]);
+    }
+    if (body.prompt.length > 20_000) {
+      return badRequest(["A mensagem deve ter até 20.000 caracteres."]);
+    }
+    if (
+      body.currentAgentId !== undefined &&
+      typeof body.currentAgentId !== "string"
+    ) {
+      return badRequest(["O agente atual deve ser um UUID válido."]);
+    }
+    if (body.history !== undefined) {
+      if (!Array.isArray(body.history) || body.history.length > 8) {
+        return badRequest(["O histórico deve ter no máximo 8 mensagens."]);
+      }
+
+      for (const item of body.history) {
+        const message = unknownRecord(item);
+        if (
+          !message ||
+          (message.role !== "USER" && message.role !== "ASSISTANT") ||
+          typeof message.content !== "string" ||
+          !message.content.trim() ||
+          message.content.length > 2_000
+        ) {
+          return badRequest([
+            "Cada mensagem do histórico deve ter papel USER/ASSISTANT e até 2.000 caracteres.",
+          ]);
+        }
+      }
+    }
+
+    const eligible = listMockAgents({
+      status: "ACTIVE",
+      page: 1,
+      pageSize: 100,
+    })
+      .data.filter((agent) => agent.activeConfig)
+      .sort((a, b) => {
+        const byName = a.name.localeCompare(b.name, "pt-BR", {
+          sensitivity: "base",
+        });
+        return byName !== 0 ? byName : a.id.localeCompare(b.id);
+      });
+
+    if (eligible.length === 0) {
+      return notFound("Nenhum agente disponível para atendimento no momento.");
+    }
+
+    const prompt = body.prompt.toLowerCase();
+    const keywordRoutes: Array<{ terms: string[]; agentName: string }> = [
+      { terms: ["venda"], agentName: "Copiloto de vendas" },
+      { terms: ["reuni"], agentName: "Resumidor de reuniões" },
+      { terms: ["feedback"], agentName: "Analista de feedback" },
+      { terms: ["lead"], agentName: "Classificador de leads" },
+      { terms: ["onboarding"], agentName: "Onboarding de clientes" },
+      {
+        terms: ["chamado", "triagem", "suporte"],
+        agentName: "Triagem de suporte",
+      },
+    ];
+    const keywordRoute = keywordRoutes.find((route) =>
+      route.terms.some((term) => prompt.includes(term)),
+    );
+    const keywordAgent = keywordRoute
+      ? eligible.find((agent) => agent.name === keywordRoute.agentName)
+      : undefined;
+    const currentAgent =
+      typeof body.currentAgentId === "string"
+        ? eligible.find((agent) => agent.id === body.currentAgentId)
+        : undefined;
+    const chosen = keywordAgent ?? currentAgent ?? eligible[0]!;
+    const selectedBy = keywordAgent
+      ? "LLM"
+      : currentAgent
+        ? "CURRENT_AGENT"
+        : "FALLBACK";
+
+    return HttpResponse.json({
+      agentId: chosen.id,
+      agentName: chosen.name,
+      reason: keywordAgent
+        ? "Selecionado por classificação automática."
+        : currentAgent
+          ? "Mantido o agente atual da conversa."
+          : "Selecionado por fallback (ordem estável).",
+      selectedBy,
+    });
+  }),
+
   http.get("*/api/agents/:agentId/conversations", async ({ params }) => {
     await simulateLatency();
     const agent = getMockAgent(String(params.agentId));

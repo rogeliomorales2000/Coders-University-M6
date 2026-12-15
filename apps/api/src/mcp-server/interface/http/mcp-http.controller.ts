@@ -33,8 +33,10 @@ import {
   AgentNameConflictError,
   AgentNotFoundError,
 } from '../../../agents/domain/agent.errors.js';
+import { Public } from '../../../auth/interface/http/public.decorator.js';
 import { McpApiKeyGuard } from './mcp-api-key.guard.js';
 
+@Public()
 @Controller()
 @UseGuards(McpApiKeyGuard)
 export class McpHttpController {

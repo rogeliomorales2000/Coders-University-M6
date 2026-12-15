@@ -12,6 +12,7 @@ export default defineConfig({
     env: {
       PRISMA_TRANSACTION_MAX_WAIT_MS: '30000',
       PRISMA_TRANSACTION_TIMEOUT_MS: '30000',
+      MCP_ENCRYPTION_KEY: 'K+ysbcLrCDNMZZef1h13Nsl5CmCdOtCVuAXcJSzcnuY=',
     },
   },
 });

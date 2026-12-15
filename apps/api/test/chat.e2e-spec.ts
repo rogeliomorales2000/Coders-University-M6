@@ -1,11 +1,17 @@
 import 'dotenv/config';
 import type { INestApplication } from '@nestjs/common';
+import { WsAdapter } from '@nestjs/platform-ws';
 import { Test, type TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { CHAT_MODEL_PORT } from '../src/chat/domain/chat.js';
 import type { ChatModelInput, ChatModelPort } from '../src/chat/domain/chat.js';
+import {
+  AGENT_CLASSIFIER_PORT,
+  type AgentClassifierInput,
+  type AgentClassifierPort,
+} from '../src/chat/domain/agent-classifier.js';
 import { ChatModelUnavailableError } from '../src/chat/domain/chat.errors.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -66,6 +72,27 @@ class FakeChatModel implements ChatModelPort {
   }
 }
 
+class FakeAgentClassifier implements AgentClassifierPort {
+  selectedAgentId: string | null = null;
+  error: Error | null = null;
+  calls = 0;
+  lastInput: AgentClassifierInput | null = null;
+
+  async classify(input: AgentClassifierInput) {
+    this.calls++;
+    this.lastInput = input;
+
+    if (this.error) {
+      throw this.error;
+    }
+
+    return {
+      agentId: this.selectedAgentId,
+      reason: 'Escolha simulada do classificador.',
+    };
+  }
+}
+
 const describeDb = databaseUrl ? describe : describe.skip;
 
 function parseSse(text: string) {
@@ -96,6 +123,7 @@ describeDb('Agent chat (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
   let fakeModel: FakeChatModel;
+  let fakeClassifier: FakeAgentClassifier;
   let counter = 0;
 
   const nextName = () => `Agente Chat ${process.pid}-${counter++}`;
@@ -135,15 +163,19 @@ describeDb('Agent chat (e2e)', () => {
 
   beforeAll(async () => {
     fakeModel = new FakeChatModel();
+    fakeClassifier = new FakeAgentClassifier();
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
       .overrideProvider(CHAT_MODEL_PORT)
       .useValue(fakeModel)
+      .overrideProvider(AGENT_CLASSIFIER_PORT)
+      .useValue(fakeClassifier)
       .compile();
 
     app = moduleFixture.createNestApplication();
+    app.useWebSocketAdapter(new WsAdapter(app));
     await app.init();
     prisma = app.get(PrismaService);
   });
@@ -153,6 +185,10 @@ describeDb('Agent chat (e2e)', () => {
     fakeModel.started = null;
     fakeModel.release = Promise.resolve();
     fakeModel.releaseStream = null;
+    fakeClassifier.selectedAgentId = null;
+    fakeClassifier.error = null;
+    fakeClassifier.calls = 0;
+    fakeClassifier.lastInput = null;
 
     await prisma.$executeRawUnsafe('TRUNCATE TABLE "agents" CASCADE');
   });
@@ -395,6 +431,105 @@ describeDb('Agent chat (e2e)', () => {
 
     fakeModel.unhold();
     await first;
+  });
+
+  it('roteia para o único agente elegível sem chamar o classificador', async () => {
+    const agent = await createAgent({ name: 'Agente Único' });
+
+    const response = await request(app.getHttpServer())
+      .post('/chat/route')
+      .send({ prompt: 'Oi' })
+      .expect(200);
+
+    expect(response.body).toMatchObject({
+      agentId: agent.id,
+      agentName: 'Agente Único',
+      selectedBy: 'SINGLE_ELIGIBLE',
+    });
+    expect(response.body.reason).toBeTruthy();
+    expect(fakeClassifier.calls).toBe(0);
+  });
+
+  it('usa a escolha do classificador com agentes elegíveis', async () => {
+    const first = await createAgent({ name: 'Agente Alpha' });
+    const second = await createAgent({ name: 'Agente Beta' });
+    fakeClassifier.selectedAgentId = second.id;
+
+    const response = await request(app.getHttpServer())
+      .post('/chat/route')
+      .send({
+        prompt: 'Quero ajuda com o Beta',
+        currentAgentId: first.id,
+        history: [{ role: 'USER', content: 'Contexto anterior' }],
+      })
+      .expect(200);
+
+    expect(response.body).toMatchObject({
+      agentId: second.id,
+      agentName: 'Agente Beta',
+      selectedBy: 'LLM',
+      reason: 'Escolha simulada do classificador.',
+    });
+    expect(fakeClassifier.calls).toBe(1);
+    expect(fakeClassifier.lastInput).toMatchObject({
+      prompt: 'Quero ajuda com o Beta',
+      currentAgentId: first.id,
+      history: [{ role: 'USER', content: 'Contexto anterior' }],
+    });
+    expect(fakeClassifier.lastInput?.agents).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: first.id, name: 'Agente Alpha' }),
+        expect.objectContaining({ id: second.id, name: 'Agente Beta' }),
+      ]),
+    );
+  });
+
+  it('cai no fallback estável quando o classificador falha', async () => {
+    const first = await createAgent({ name: 'Agente Alpha' });
+    await createAgent({ name: 'Agente Beta' });
+    fakeClassifier.error = new Error('Falha simulada do classificador.');
+
+    const response = await request(app.getHttpServer())
+      .post('/chat/route')
+      .send({ prompt: 'Oi' })
+      .expect(200);
+
+    expect(response.body).toMatchObject({
+      agentId: first.id,
+      agentName: 'Agente Alpha',
+      selectedBy: 'FALLBACK',
+    });
+  });
+
+  it('valida o payload e retorna 404 sem agentes elegíveis', async () => {
+    await request(app.getHttpServer())
+      .post('/chat/route')
+      .send({ prompt: '   ' })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post('/chat/route')
+      .send({ prompt: 'Oi', currentAgentId: 'nao-e-uuid' })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post('/chat/route')
+      .send({
+        prompt: 'Oi',
+        history: Array.from({ length: 9 }, () => ({
+          role: 'USER',
+          content: 'mensagem',
+        })),
+      })
+      .expect(400);
+
+    const noAgents = await request(app.getHttpServer())
+      .post('/chat/route')
+      .send({ prompt: 'Oi' })
+      .expect(404);
+    expect(noAgents.body.message).toBe(
+      'Nenhum agente disponível para atendimento no momento.',
+    );
   });
 
   it('valida payloads e recursos inexistentes', async () => {

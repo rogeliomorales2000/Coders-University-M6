@@ -8,6 +8,7 @@ import {
   AgentConfigNotFoundError,
   AgentNotFoundError,
 } from '../../domain/agent.errors.js';
+import type { AgentTelemetryService } from '../../../telemetry/application/agent-telemetry.service.js';
 
 export class CreateAgentConfigUseCase {
   constructor(private readonly repository: AgentRepository) {}
@@ -45,7 +46,10 @@ export class ListAgentConfigsUseCase {
 }
 
 export class ActivateAgentConfigUseCase {
-  constructor(private readonly repository: AgentRepository) {}
+  constructor(
+    private readonly repository: AgentRepository,
+    private readonly telemetry?: AgentTelemetryService,
+  ) {}
 
   async execute(agentId: string, configId: string): Promise<AgentConfigRecord> {
     const agent = await this.repository.findById(agentId);
@@ -60,6 +64,11 @@ export class ActivateAgentConfigUseCase {
       throw new AgentConfigNotFoundError();
     }
 
+    void this.telemetry?.emit({
+      agentId,
+      type: 'agent.config_activated',
+      payload: { configId },
+    });
     return config;
   }
 }

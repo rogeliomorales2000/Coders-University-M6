@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { resolveDefaultModel } from '../config/model-defaults.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
+import { TelemetryModule } from '../telemetry/telemetry.module.js';
+import { AgentTelemetryService } from '../telemetry/application/agent-telemetry.service.js';
 import {
   ActivateAgentConfigUseCase,
   CreateAgentConfigUseCase,
@@ -37,7 +39,7 @@ import { PrismaAgentRepository } from './infrastructure/prisma-agent.repository.
 import { AgentsController } from './interface/http/agents.controller.js';
 
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, TelemetryModule],
   controllers: [AgentsController],
   providers: [
     { provide: AGENT_REPOSITORY, useClass: PrismaAgentRepository },
@@ -48,9 +50,11 @@ import { AgentsController } from './interface/http/agents.controller.js';
     },
     {
       provide: CREATE_AGENT_USE_CASE,
-      useFactory: (repository: PrismaAgentRepository) =>
-        new CreateAgentUseCase(repository),
-      inject: [AGENT_REPOSITORY],
+      useFactory: (
+        repository: PrismaAgentRepository,
+        telemetry: AgentTelemetryService,
+      ) => new CreateAgentUseCase(repository, telemetry),
+      inject: [AGENT_REPOSITORY, AgentTelemetryService],
     },
     {
       provide: LIST_AGENTS_USE_CASE,
@@ -66,15 +70,19 @@ import { AgentsController } from './interface/http/agents.controller.js';
     },
     {
       provide: UPDATE_AGENT_USE_CASE,
-      useFactory: (repository: PrismaAgentRepository) =>
-        new UpdateAgentUseCase(repository),
-      inject: [AGENT_REPOSITORY],
+      useFactory: (
+        repository: PrismaAgentRepository,
+        telemetry: AgentTelemetryService,
+      ) => new UpdateAgentUseCase(repository, telemetry),
+      inject: [AGENT_REPOSITORY, AgentTelemetryService],
     },
     {
       provide: DELETE_AGENT_USE_CASE,
-      useFactory: (repository: PrismaAgentRepository) =>
-        new DeleteAgentUseCase(repository),
-      inject: [AGENT_REPOSITORY],
+      useFactory: (
+        repository: PrismaAgentRepository,
+        telemetry: AgentTelemetryService,
+      ) => new DeleteAgentUseCase(repository, telemetry),
+      inject: [AGENT_REPOSITORY, AgentTelemetryService],
     },
     {
       provide: CREATE_AGENT_CONFIG_USE_CASE,
@@ -90,9 +98,11 @@ import { AgentsController } from './interface/http/agents.controller.js';
     },
     {
       provide: ACTIVATE_AGENT_CONFIG_USE_CASE,
-      useFactory: (repository: PrismaAgentRepository) =>
-        new ActivateAgentConfigUseCase(repository),
-      inject: [AGENT_REPOSITORY],
+      useFactory: (
+        repository: PrismaAgentRepository,
+        telemetry: AgentTelemetryService,
+      ) => new ActivateAgentConfigUseCase(repository, telemetry),
+      inject: [AGENT_REPOSITORY, AgentTelemetryService],
     },
     {
       provide: CREATE_AGENT_MEMORY_USE_CASE,

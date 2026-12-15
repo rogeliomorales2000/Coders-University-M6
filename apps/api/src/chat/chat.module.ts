@@ -14,8 +14,14 @@ import { PrismaModule } from '../prisma/prisma.module.js';
 import { McpModule } from '../mcp/mcp.module.js';
 import { OsCommandsModule } from '../os-commands/os-commands.module.js';
 import { RagModule } from '../rag/rag.module.js';
+import { TelemetryModule } from '../telemetry/telemetry.module.js';
+import { AgentTelemetryService } from '../telemetry/application/agent-telemetry.service.js';
 import { RetrieveRagContextUseCase } from '../rag/application/use-cases/retrieve-rag-context.use-case.js';
 import type { ChatModelPort } from './domain/chat.js';
+import {
+  AGENT_CLASSIFIER_PORT,
+  type AgentClassifierPort,
+} from './domain/agent-classifier.js';
 import type { ConversationRepository } from './domain/conversation.repository.js';
 import {
   CreateConversationUseCase,
@@ -24,6 +30,7 @@ import {
   ListConversationsUseCase,
   StreamChatMessageUseCase,
 } from './application/use-cases/chat.use-cases.js';
+import { RouteChatAgentUseCase } from './application/use-cases/route-chat-agent.use-case.js';
 import { ConversationStreamRegistry } from './application/conversation-stream.registry.js';
 import {
   CHAT_MODEL_FALLBACK,
@@ -31,14 +38,17 @@ import {
   DELETE_CONVERSATION_USE_CASE,
   GET_CONVERSATION_USE_CASE,
   LIST_CONVERSATIONS_USE_CASE,
+  ROUTE_CHAT_AGENT_USE_CASE,
   STREAM_CHAT_MESSAGE_USE_CASE,
 } from './application/tokens.js';
 import { CHAT_MODEL_PORT } from './domain/chat.js';
 import { CONVERSATION_REPOSITORY } from './domain/conversation.repository.js';
 import { LangChainOllamaChatModel } from './infrastructure/langchain-ollama-chat.model.js';
+import { AiSdkAgentClassifier } from './infrastructure/ai-sdk-agent-classifier.js';
 import { PrismaConversationRepository } from './infrastructure/prisma-conversation.repository.js';
 import { ConversationsController } from './interface/http/conversations.controller.js';
 import { ModelsController } from './interface/http/models.controller.js';
+import { ChatRouteController } from './interface/http/route-chat.controller.js';
 
 @Module({
   imports: [
@@ -48,8 +58,9 @@ import { ModelsController } from './interface/http/models.controller.js';
     McpModule,
     RagModule,
     AgentApprovalsModule,
+    TelemetryModule,
   ],
-  controllers: [ConversationsController, ModelsController],
+  controllers: [ConversationsController, ModelsController, ChatRouteController],
   providers: [
     ConversationStreamRegistry,
     {
@@ -57,6 +68,10 @@ import { ModelsController } from './interface/http/models.controller.js';
       useClass: PrismaConversationRepository,
     },
     { provide: CHAT_MODEL_PORT, useClass: LangChainOllamaChatModel },
+    {
+      provide: AGENT_CLASSIFIER_PORT,
+      useClass: AiSdkAgentClassifier,
+    },
     {
       provide: CHAT_MODEL_FALLBACK,
       useFactory: resolveDefaultModel,
@@ -103,6 +118,7 @@ import { ModelsController } from './interface/http/models.controller.js';
         fallbackModel: string,
         memoryRepo?: AgentMemoryRepository,
         ragRetriever?: RetrieveRagContextUseCase,
+        telemetry?: AgentTelemetryService,
       ) =>
         new StreamChatMessageUseCase(
           agents,
@@ -112,6 +128,7 @@ import { ModelsController } from './interface/http/models.controller.js';
           fallbackModel,
           memoryRepo,
           ragRetriever ? (q: string) => ragRetriever.execute(q) : undefined,
+          telemetry,
         ),
       inject: [
         AGENT_REPOSITORY,
@@ -121,7 +138,14 @@ import { ModelsController } from './interface/http/models.controller.js';
         CHAT_MODEL_FALLBACK,
         AGENT_MEMORY_REPOSITORY,
         RetrieveRagContextUseCase,
+        AgentTelemetryService,
       ],
+    },
+    {
+      provide: ROUTE_CHAT_AGENT_USE_CASE,
+      useFactory: (agents: AgentRepository, classifier: AgentClassifierPort) =>
+        new RouteChatAgentUseCase(agents, classifier),
+      inject: [AGENT_REPOSITORY, AGENT_CLASSIFIER_PORT],
     },
   ],
 })

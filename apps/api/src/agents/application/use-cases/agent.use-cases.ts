@@ -5,12 +5,22 @@ import type {
 } from '../../domain/agent.js';
 import type { AgentRepository } from '../../domain/agent.repository.js';
 import { AgentNotFoundError } from '../../domain/agent.errors.js';
+import type { AgentTelemetryService } from '../../../telemetry/application/agent-telemetry.service.js';
 
 export class CreateAgentUseCase {
-  constructor(private readonly repository: AgentRepository) {}
+  constructor(
+    private readonly repository: AgentRepository,
+    private readonly telemetry?: AgentTelemetryService,
+  ) {}
 
   async execute(input: CreateAgentData) {
-    return this.repository.create(input);
+    const agent = await this.repository.create(input);
+    void this.telemetry?.emit({
+      agentId: agent.id,
+      type: 'agent.created',
+      payload: { name: agent.name },
+    });
+    return agent;
   }
 }
 
@@ -37,27 +47,45 @@ export class GetAgentUseCase {
 }
 
 export class UpdateAgentUseCase {
-  constructor(private readonly repository: AgentRepository) {}
+  constructor(
+    private readonly repository: AgentRepository,
+    private readonly telemetry?: AgentTelemetryService,
+  ) {}
 
   async execute(id: string, input: UpdateAgentData) {
+    const current = await this.repository.findById(id);
+    if (!current) throw new AgentNotFoundError();
     const agent = await this.repository.update(id, input);
-
-    if (!agent) {
-      throw new AgentNotFoundError();
+    if (!agent) throw new AgentNotFoundError();
+    if (input.status && input.status !== current.status) {
+      void this.telemetry?.emit({
+        agentId: id,
+        type: 'agent.status_changed',
+        payload: { from: current.status, to: input.status },
+      });
     }
-
+    void this.telemetry?.emit({
+      agentId: id,
+      type: 'agent.updated',
+      payload: {},
+    });
     return agent;
   }
 }
 
 export class DeleteAgentUseCase {
-  constructor(private readonly repository: AgentRepository) {}
+  constructor(
+    private readonly repository: AgentRepository,
+    private readonly telemetry?: AgentTelemetryService,
+  ) {}
 
   async execute(id: string) {
     const deleted = await this.repository.delete(id);
-
-    if (!deleted) {
-      throw new AgentNotFoundError();
-    }
+    if (!deleted) throw new AgentNotFoundError();
+    void this.telemetry?.emit({
+      agentId: id,
+      type: 'agent.deleted',
+      payload: {},
+    });
   }
 }

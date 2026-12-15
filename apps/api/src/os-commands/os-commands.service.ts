@@ -3,11 +3,14 @@ import { promisify } from 'node:util';
 import {
   BadRequestException,
   ForbiddenException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AgentTelemetryService } from '../telemetry/application/agent-telemetry.service.js';
 
 const execAsync = promisify(exec);
 
@@ -15,7 +18,12 @@ const execAsync = promisify(exec);
 export class OsCommandsService {
   private readonly logger = new Logger(OsCommandsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional()
+    @Inject(AgentTelemetryService)
+    private readonly telemetry?: AgentTelemetryService | null,
+  ) {}
 
   private isEnabled(): boolean {
     return process.env.OS_COMMANDS_ENABLED === 'true';
@@ -68,7 +76,7 @@ export class OsCommandsService {
       throw new NotFoundException('Conversation not found');
     }
 
-    return this.prisma.osCommandApprovalRequest.create({
+    const created = await this.prisma.osCommandApprovalRequest.create({
       data: {
         conversationId: input.conversationId,
         agentId: input.agentId,
@@ -80,6 +88,12 @@ export class OsCommandsService {
         cwdUsed: this.getCwd(),
       },
     });
+    void this.telemetry?.emit({
+      agentId: input.agentId,
+      type: 'approval.requested',
+      payload: { approvalId: created.id, kind: 'os' },
+    });
+    return created;
   }
 
   async approve(id: string, decidedBy = 'local-operator') {
@@ -96,6 +110,11 @@ export class OsCommandsService {
       );
     }
 
+    void this.telemetry?.emit({
+      agentId: req.agentId,
+      type: 'approval.approved',
+      payload: { approvalId: id, kind: 'os' },
+    });
     const start = Date.now();
     const timeoutMs = req.timeoutMs ?? this.getTimeoutMs();
     const cwd = req.cwdUsed ?? this.getCwd();
@@ -166,7 +185,7 @@ export class OsCommandsService {
         `Request is not pending (status: ${req.status})`,
       );
     }
-    return this.prisma.osCommandApprovalRequest.update({
+    const updated = await this.prisma.osCommandApprovalRequest.update({
       where: { id },
       data: {
         status: 'DENIED',
@@ -175,5 +194,11 @@ export class OsCommandsService {
         errorMessage: reason?.trim().slice(0, 2000) ?? 'Denied by user',
       },
     });
+    void this.telemetry?.emit({
+      agentId: req.agentId,
+      type: 'approval.denied',
+      payload: { approvalId: id, kind: 'os' },
+    });
+    return updated;
   }
 }

@@ -19,6 +19,7 @@ import {
 import type { ConversationRepository } from '../../domain/conversation.repository.js';
 import type { ConversationStreamRegistry } from '../conversation-stream.registry.js';
 import type { AgentMemoryRepository } from '../../../agents/domain/agent-memory.repository.js';
+import type { AgentTelemetryService } from '../../../telemetry/application/agent-telemetry.service.js';
 
 const MAX_CONTEXT_MESSAGES = 40;
 const MAX_CONTENT_LENGTH = 20_000;
@@ -157,6 +158,7 @@ export class StreamChatMessageUseCase {
     private readonly retrieveRagContext?: (
       query: string,
     ) => Promise<string | null>,
+    private readonly telemetry?: AgentTelemetryService,
   ) {}
 
   async execute(
@@ -181,6 +183,12 @@ export class StreamChatMessageUseCase {
     if (!this.streamRegistry.tryAcquire(input.conversationId)) {
       throw new ConversationBusyError();
     }
+    this.telemetry?.markChatStarted(input.agentId);
+    void this.telemetry?.emit({
+      agentId: input.agentId,
+      type: 'chat.started',
+      payload: { conversationId: input.conversationId },
+    });
 
     try {
       const model = await this.resolveModel(config.model);
@@ -445,8 +453,24 @@ export class StreamChatMessageUseCase {
           // O erro original já foi entregue/registrado; não sobrescreve a resposta.
         }
       }
-
       this.streamRegistry.release(params.conversationId);
+      this.telemetry?.markChatFinished(params.agent.id);
+      if (errorMessage) {
+        void this.telemetry?.emit({
+          agentId: params.agent.id,
+          type: 'chat.failed',
+          payload: {
+            conversationId: params.conversationId,
+            error: errorMessage,
+          },
+        });
+      } else {
+        void this.telemetry?.emit({
+          agentId: params.agent.id,
+          type: 'chat.completed',
+          payload: { conversationId: params.conversationId },
+        });
+      }
     }
   }
 }

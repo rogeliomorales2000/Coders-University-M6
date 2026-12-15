@@ -58,6 +58,7 @@ model Agent {
   osCommandRequests OsCommandApprovalRequest[]
   actionApprovalRequests AgentActionApprovalRequest[]
   memories      AgentMemory[]
+  telemetryEvents AgentTelemetryEvent[]
 
   @@index([status])
   @@index([createdAt])
@@ -89,16 +90,21 @@ model AgentConfig {
 model Conversation {
   id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   agentId   String        @map("agent_id") @db.Uuid
+  userId    String?       @map("user_id") @db.Uuid
   title     String?       @db.VarChar(120)
   createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   agent     Agent         @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  user      User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
   messages  ChatMessage[]
   osCommandRequests OsCommandApprovalRequest[]
   actionApprovalRequests AgentActionApprovalRequest[]
   memories  AgentMemory[]
+  personalSqlAuditLogs PersonalSqlAuditLog[]
+  personalAudioAssets  PersonalAudioAsset[]
 
   @@index([agentId, updatedAt])
+  @@index([userId, updatedAt])
   @@map("conversations")
 }
 
@@ -219,15 +225,18 @@ enum AgentMemoryKind {
 model AgentMemory {
   id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   agentId        String           @map("agent_id") @db.Uuid
+  userId         String?          @map("user_id") @db.Uuid
   conversationId String?          @map("conversation_id") @db.Uuid
   kind           AgentMemoryKind  @default(SUMMARY)
   content        String
   source         String           @db.VarChar(60)
   createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   agent          Agent            @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  user           User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
   conversation   Conversation?    @relation(fields: [conversationId], references: [id], onDelete: SetNull)
 
   @@index([agentId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
   @@map("agent_memories")
 }
 
@@ -279,6 +288,19 @@ model RagChunk {
   @@map("rag_chunks")
 }
 
+model AgentTelemetryEvent {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId   String   @map("agent_id") @db.Uuid
+  type      String   @db.VarChar(80)
+  payload   Json     @default("{}") @db.JsonB
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([agentId, createdAt(sort: Desc)])
+  @@index([createdAt])
+  @@map("agent_telemetry_events")
+}
+
 model User {
   id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email        String    @unique @db.VarChar(255)
@@ -286,6 +308,10 @@ model User {
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   apiKeys      ApiKey[]
+  conversations Conversation[]
+  agentMemories AgentMemory[]
+  personalSqlAuditLogs PersonalSqlAuditLog[]
+  personalAudioAssets  PersonalAudioAsset[]
 
   @@map("users")
 }
@@ -304,4 +330,73 @@ model ApiKey {
 
   @@index([userId])
   @@map("api_keys")
+}
+
+enum PersonalSqlOperationType {
+  SELECT
+  DML
+  DDL
+  OTHER
+
+  @@map("personal_sql_operation_type")
+}
+
+enum PersonalSqlStatus {
+  PENDING_CONFIRMATION
+  APPROVED
+  CANCELED
+  EXECUTED
+  FAILED
+  BLOCKED
+
+  @@map("personal_sql_status")
+}
+
+model PersonalSqlAuditLog {
+  id             String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String                   @map("user_id") @db.Uuid
+  conversationId String?                  @map("conversation_id") @db.Uuid
+  sqlText        String                   @map("sql_text")
+  operationType  PersonalSqlOperationType @map("operation_type")
+  riskLevel      String                   @map("risk_level") @db.VarChar(20)
+  requiresConfirmation Boolean            @default(false) @map("requires_confirmation")
+  confirmedAt    DateTime?                @map("confirmed_at") @db.Timestamptz(3)
+  status         PersonalSqlStatus        @default(EXECUTED)
+  resultSummary  String?                  @map("result_summary")
+  errorMessage   String?                  @map("error_message")
+  durationMs     Int?                     @map("duration_ms")
+  createdAt      DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  user           User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation   Conversation?            @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([conversationId, createdAt])
+  @@map("personal_sql_audit_logs")
+}
+
+enum PersonalAudioDirection {
+  INPUT
+  OUTPUT
+
+  @@map("personal_audio_direction")
+}
+
+model PersonalAudioAsset {
+  id             String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String                @map("user_id") @db.Uuid
+  conversationId String?               @map("conversation_id") @db.Uuid
+  direction      PersonalAudioDirection
+  mimeType       String                @map("mime_type") @db.VarChar(120)
+  sizeBytes      Int                   @map("size_bytes")
+  durationMs     Int?                  @map("duration_ms")
+  storageRef     String?               @map("storage_ref") @db.VarChar(500)
+  transcript     String?
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt      DateTime?             @map("expires_at") @db.Timestamptz(3)
+  user           User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversation   Conversation?         @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([conversationId, createdAt])
+  @@map("personal_audio_assets")
 }

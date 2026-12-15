@@ -12,7 +12,9 @@ import { DomainExceptionFilter } from './common/domain-exception.filter.js';
 import { McpModule } from './mcp/mcp.module.js';
 import { McpServerModule } from './mcp-server/mcp-server.module.js';
 import { OsCommandsModule } from './os-commands/os-commands.module.js';
+import { PersonalAiModule } from './personal-ai/personal-ai.module.js';
 import { RagModule } from './rag/rag.module.js';
+import { TelemetryModule } from './telemetry/telemetry.module.js';
 import { WebSearchModule } from './web-search/web-search.module.js';
 
 @Module({
@@ -26,7 +28,9 @@ import { WebSearchModule } from './web-search/web-search.module.js';
     McpServerModule,
     WebSearchModule,
     OsCommandsModule,
+    PersonalAiModule,
     RagModule,
+    TelemetryModule,
   ],
   controllers: [AppController],
   providers: [

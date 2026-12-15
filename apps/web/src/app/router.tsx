@@ -40,6 +40,24 @@ export const router = createBrowserRouter([
     HydrateFallback: RouteLoading,
   },
   {
+    path: "/chat",
+    lazy: async () => {
+      const { ChatGlobalRoute } = await import("@/routes/chat-route");
+      return { Component: ChatGlobalRoute };
+    },
+    errorElement: <RouteErrorPage />,
+    HydrateFallback: RouteLoading,
+  },
+  {
+    path: "/personal-ai",
+    lazy: async () => {
+      const { PersonalAiRoute } = await import("@/routes/personal-ai-page");
+      return { Component: PersonalAiRoute };
+    },
+    errorElement: <RouteErrorPage />,
+    HydrateFallback: RouteLoading,
+  },
+  {
     path: "/",
     element: <AppShell />,
     errorElement: <RouteErrorPage />,
@@ -85,6 +103,13 @@ export const router = createBrowserRouter([
           const { AgentConfigCreatePage } =
             await import("@/routes/agent-config-create-page");
           return { Component: AgentConfigCreatePage };
+        },
+      },
+      {
+        path: "agents/3d",
+        lazy: async () => {
+          const { Agents3DPage } = await import("@/routes/agents-3d-page");
+          return { Component: Agents3DPage };
         },
       },
       {

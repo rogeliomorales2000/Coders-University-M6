@@ -19,6 +19,7 @@ import {
   ChatModelUnavailableError,
   ConversationBusyError,
   ConversationNotFoundError,
+  NoEligibleAgentError,
 } from '../chat/domain/chat.errors.js';
 import {
   McpConnectionError,
@@ -41,6 +42,7 @@ const STATUS_BY_ERROR = new Map<unknown, number>([
   [ConversationNotFoundError, HttpStatus.NOT_FOUND],
   [McpServerNotFoundError, HttpStatus.NOT_FOUND],
   [ApiKeyNotFoundError, HttpStatus.NOT_FOUND],
+  [NoEligibleAgentError, HttpStatus.NOT_FOUND],
   [EmailAlreadyInUseError, HttpStatus.CONFLICT],
   [InvalidCredentialsError, HttpStatus.UNAUTHORIZED],
   [AgentNameConflictError, HttpStatus.CONFLICT],
@@ -83,6 +85,7 @@ const MESSAGE_BY_STATUS: Record<number, string> = {
   ApiKeyNotFoundError,
   ApiKeyAlreadyRevokedError,
   ApiKeyLimitExceededError,
+  NoEligibleAgentError,
 )
 export class DomainExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(DomainExceptionFilter.name);

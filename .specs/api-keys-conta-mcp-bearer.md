@@ -64,7 +64,7 @@ Permitir que cada **usuário autenticado (conta)** **crie e revogue** API keys p
 - **RF-02:** O sistema deve permitir que um usuário autenticado **crie** uma API key, respeitando o limite de **no máximo 10** API keys “utilizáveis” por conta no momento da criação (definição exata: contagem de keys não revogadas e não expiradas, ou política definida na implementação; deve ser documentada nas Q&As/decisão — ver RN).
 - **RF-03:** Na criação, o sistema deve retornar o **segredo da API key uma única vez**; após isso, não deve ser recuperável.
 - **RF-04:** O sistema deve permitir que o usuário **revogue** uma API key de sua propriedade; após revogação, qualquer requisição autenticada por essa key deve ser rejeitada.
-- **RF-05:** API keys devem ter **expiração de 15 minutos** a partir do momento da criação (conforme decisão registrada). Requisições com key expirada devem ser rejeitadas.
+- **RF-05:** API keys devem ter **expiração padrão de 15 minutos** a partir do momento da criação, configurável via `API_KEY_TTL_MINUTES` (revisão 2026-12-04: TTL configurável por env para viabilizar clientes MCP de longa duração, mantendo 15 min como padrão). Requisições com key expirada devem ser rejeitadas.
 - **RF-06:** O **MCP exposto** (`/mcp`) deve aceitar autenticação via **`Authorization: Bearer <api_key>`** válida (hash bate, não revogada, não expirada, dono válido).
 - **RF-07:** O **MCP exposto** deve continuar aceitando o método atual **`x-api-key`** com **`MCP_SERVER_API_KEY`** (env), quando aplicável (ambos aceitos conforme decisão).
 - **RF-08:** A interface web deve oferecer telas/componentes para **listar, criar e revogar** API keys do usuário (escopo mínimo funcional).
@@ -76,7 +76,7 @@ Permitir que cada **usuário autenticado (conta)** **crie e revogue** API keys p
 - **RN-02 (limite):** Máximo de **10** API keys **utilizáveis** por usuário. Considera-se **utilizável** uma key com `revokedAt IS NULL` e `expiresAt > agora` (no momento da criação). Keys expiradas ou revogadas **não** contam para esse limite. A implementação deve aplicar essa contagem de forma atômica/consistente quando viável.
 - **RN-03 (armazenamento):** O segredo da API key **não** é armazenado em texto claro; armazena-se **hash SHA-256** (hex ou base64url, definido na implementação) do segredo completo. Pode-se armazenar um **prefixo** visível (ex.: 8–12 caracteres do início) apenas para identificação na UI; o prefixo **não** substitui a validação pelo hash.
 - **RN-04 (exibição única):** O valor em claro da key é retornado **somente** na resposta de criação (`POST`). Qualquer endpoint de listagem retorna apenas metadados.
-- **RN-05 (expiração):** `expiresAt = createdAt + 15 minutos` (fuso/relógio do servidor). Após esse instante, a key é inválida mesmo que não revogada.
+- **RN-05 (expiração):** `expiresAt = createdAt + TTL`, onde `TTL = API_KEY_TTL_MINUTES` (minutos; padrão **15**; valores ausentes/inválidos caem no padrão). Após esse instante, a key é inválida mesmo que não revogada.
 - **RN-06 (revogação):** Revogar define `revokedAt = now()`; keys com `revokedAt` não nulo nunca autenticam.
 - **RN-07 (escopo):** API key autenticada no contexto do MCP exposto concede o mesmo nível de acesso que o **dono** teria para as operações expostas por `/mcp` (tools atuais), sem escopos granulares.
 - **RN-08 (precedência no MCP):** Se a requisição ao `/mcp` enviar **`Authorization: Bearer <api_key>`**, o servidor deve **validar primeiro** essa API key (hash, não revogada, não expirada, usuário válido). Se o Bearer estiver **presente mas inválido** (qualquer falha de validação), a requisição deve retornar **401** (não fazer fallback para `x-api-key` do ambiente). O header **`x-api-key`** (env `MCP_SERVER_API_KEY`) é aceito **apenas** quando **não** houver um Bearer a ser validado com sucesso? **Decisão:** aceitar `x-api-key` como método alternativo quando **nenhum** Bearer válido for fornecido; se Bearer for enviado e falhar, **401**. (Ou seja: Bearer tem precedência de tentativa; falha de Bearer é erro.)
@@ -136,7 +136,7 @@ Erros no formato padrão do projeto (ver filtro global). Mensagens em pt-BR quan
 - **CA-01:** Usuário autenticado consegue criar uma API key via API; a resposta inclui o segredo em claro **apenas** nessa criação.
 - **CA-02:** `GET` de listagem não retorna o segredo em claro; retorna metadados (incluindo nome, prefixo se houver, `createdAt`, `expiresAt`, `revokedAt` e status derivado).
 - **CA-03:** Não é possível criar mais de **10** API keys **utilizáveis** por usuário (RN-02); tentativa retorna erro adequado (ex.: 409 ou 422, padrão do projeto).
-- **CA-04:** API key criada expira após **15 minutos** (`expiresAt = createdAt + 15 min`); após expirar, `Authorization: Bearer <key>` é rejeitado com **401** genérico.
+- **CA-04:** API key criada expira conforme `API_KEY_TTL_MINUTES` (padrão **15 minutos**: `expiresAt = createdAt + 15 min`); após expirar, `Authorization: Bearer <key>` é rejeitado com **401** genérico.
 - **CA-05:** Usuário consegue revogar uma API key sua; após revogar, `Authorization: Bearer <key>` é rejeitado com **401** genérico.
 - **CA-06:** Usuário **não** consegue revogar/listar key de outro usuário (resposta **404** ou equivalente, sem confirmar existência indevida além do padrão do projeto).
 - **CA-07:** Se `Authorization: Bearer <api_key>` estiver presente e for **válida** (não revogada, não expirada, usuário válido), `POST/ALL /mcp` autoriza e executa normalmente as tools expostas.
@@ -155,7 +155,7 @@ Erros no formato padrão do projeto (ver filtro global). Mensagens em pt-BR quan
 
 ## 13. Riscos e dependências
 
-- **Risco:** expiração de **15 minutos** é propositalmente curta (decisão confirmada). Pode ser inadequada para integrações de longa duração; ajuste de TTL exigiria nova spec/decisão.
+- **Risco:** o TTL padrão de **15 minutos** é propositalmente curto (decisão confirmada). Para integrações de longa duração (ex.: OpenCode), configurar `API_KEY_TTL_MINUTES` no `.env` (revisão 2026-12-04).
 - **Risco:** precedência definida (Bearer primeiro; se Bearer enviado e inválido → 401, sem fallback para env) pode surpreender clientes que enviam ambos — documentar claramente em `.docs/DEVELOPMENT.md`.
 - **Risco:** vazamento de segredo se exibido em logs, erros ou armazenado incorretamente — mitigação: armazenar apenas hash, nunca logar segredo, resposta de criação controlada e exibição única na UI.
 - **Dependência:** UX (nome/label da key, formato de cópia), relógio do servidor para `expiresAt`.
@@ -173,6 +173,7 @@ Erros no formato padrão do projeto (ver filtro global). Mensagens em pt-BR quan
 - **Q8 (limite):** **10 API keys utilizáveis** por usuário (RN-02). **Decisão:** sim.
 - **P1 (precedência, refino 2026-03-06):** Se `Authorization: Bearer` estiver presente, validar Bearer primeiro; se Bearer presente e inválido/revogado/expirado → **401** (sem fallback para `x-api-key`). `x-api-key` é usado apenas quando não há Bearer utilizável para autenticar por Bearer. **Decisão:** aceita (default proposto pelo time).
 - **P2 (TTL, refino 2026-03-06):** TTL é **15 minutos**. **Decisão:** confirmada.
+- **P3 (TTL configurável, 2026-12-04):** TTL passa a ser lido de `API_KEY_TTL_MINUTES` (minutos), mantendo **15** como padrão; necessário para clientes MCP de longa duração como o OpenCode. **Decisão:** aprovada pelo usuário (opção "TTL configurável por env").
 
 ## 15. Referências
 

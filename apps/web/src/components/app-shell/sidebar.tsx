@@ -1,4 +1,11 @@
-import { Bot, PlugZap, Database, KeyRound } from "lucide-react";
+import {
+  Bot,
+  PlugZap,
+  Database,
+  KeyRound,
+  MessageSquare,
+  Orbit,
+} from "lucide-react";
 import { Link, NavLink } from "react-router";
 import { cn } from "@/lib/utils";
 import { ModeBadge } from "./mode-badge";
@@ -43,6 +50,21 @@ export function Sidebar({ className, onNavigate }: SidebarProps) {
         <p className="technical-label mb-2 px-2">Navegação</p>
         <nav aria-label="Navegação principal" className="space-y-1">
           <NavLink
+            to="/chat"
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              cn(
+                "relative flex h-10 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors",
+                isActive
+                  ? "bg-accent/70 text-foreground before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
+                  : "text-muted-foreground hover:bg-accent/40 hover:text-foreground",
+              )
+            }
+          >
+            <MessageSquare className="size-4 text-primary" aria-hidden="true" />
+            Chat
+          </NavLink>
+          <NavLink
             to="/agents"
             onClick={onNavigate}
             className={({ isActive }) =>
@@ -86,6 +108,21 @@ export function Sidebar({ className, onNavigate }: SidebarProps) {
           >
             <Database className="size-4 text-primary" aria-hidden="true" />
             RAG
+          </NavLink>
+          <NavLink
+            to="/agents/3d"
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              cn(
+                "relative flex h-10 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors",
+                isActive
+                  ? "bg-accent/70 text-foreground before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
+                  : "text-muted-foreground hover:bg-accent/40 hover:text-foreground",
+              )
+            }
+          >
+            <Orbit className="size-4 text-primary" aria-hidden="true" />
+            Ecossistema 3D
           </NavLink>
           <NavLink
             to="/api-keys"

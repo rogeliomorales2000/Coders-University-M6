@@ -45,3 +45,12 @@ export class ChatModelError extends Error {
     this.name = 'ChatModelError';
   }
 }
+
+export class NoEligibleAgentError extends Error {
+  constructor(
+    message = 'Nenhum agente disponível para atendimento no momento.',
+  ) {
+    super(message);
+    this.name = 'NoEligibleAgentError';
+  }
+}

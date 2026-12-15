@@ -93,7 +93,8 @@ ollama pull llama3.2     # modelo padrão do fallback
 
 - `OLLAMA_BASE_URL` aponta para o serviço; `OLLAMA_MODEL` é o modelo de fallback quando `config.model` não está disponível.
 - `OLLAMA_REQUEST_TIMEOUT_MS` controla o timeout do stream (padrão `120000`). Em máquinas com CPU lenta, o primeiro carregamento do modelo pode exigir um valor maior.
-- Os testes e2e **não** dependem do Ollama real: o módulo de teste injeta um adapter fake. A validação com Ollama é manual, via aba Chat com `VITE_API_MODE=real` ou via `POST /agents/:agentId/conversations/:conversationId/messages`.
+- O chat global usa o mesmo Ollama via endpoint OpenAI-compatible para classificar o prompt: `CHAT_ROUTE_MODEL` (fallback `OLLAMA_MODEL`) e `CHAT_ROUTE_TIMEOUT_MS` (padrão `10000`). O streaming da resposta continua no pipeline LangChain + SSE.
+- Os testes e2e **não** dependem do Ollama real: o módulo de teste injeta um adapter fake. A validação com Ollama é manual, via aba Chat/chat global com `VITE_API_MODE=real` ou via `POST /agents/:agentId/conversations/:conversationId/messages`.
 
 ## 3. Portas
 
@@ -104,6 +105,7 @@ ollama pull llama3.2     # modelo padrão do fallback
 | PostgreSQL     | `5432`           | `compose.yaml` (serviço `postgres`) — bancos `agents` e `agents_test`.           |
 | Ollama         | `11434`          | `OLLAMA_BASE_URL`; usado pelo chat via LangChain.                                |
 | MSW no browser | —                | `VITE_API_MODE=mock` (default em dev) intercepta as chamadas no próprio browser. |
+| WS telemetria  | `8080`           | `ws(s)://.../ws/telemetry` (mesma origem/porta do `api` em dev).                 |
 
 ## 4. Convenções de código
 
@@ -124,11 +126,12 @@ ollama pull llama3.2     # modelo padrão do fallback
 ### Frontend (`apps/web`)
 
 - **React 19 + Vite 8**, TypeScript strict, alias `@/` → `src/`.
-- Estrutura por **feature**: `src/features/agents` concentra API, hooks, schemas, componentes e telas; `src/features/chat` concentra conversas e stream; `src/routes` apenas compõe páginas.
+- Estrutura por **feature**: `src/features/agents` concentra API, hooks, schemas, componentes e telas; `src/features/chat` concentra conversas e stream por agente; `src/features/chat-global` concentra a thread única e o composer de `/chat`; `src/routes` apenas compõe páginas.
 - UI: **Tailwind CSS v4 + shadcn/ui**; tokens semânticos em `src/styles/globals.css`. Não use cores literais soltas — prefira os tokens (`background`, `foreground`, `primary`, `muted`, `border`, etc.).
 - Dados: **TanStack Query** para cache/invalidação; `fetch` centralizado em `src/lib/api-client.ts`; erros do NestJS normalizados em `features/agents/lib/error-mapping.ts`.
 - Formulários: **react-hook-form + Zod**; mensagens em pt-BR e erros da API mapeados para o campo correspondente.
 - Chat: `fetch` nativo com parser SSE e `AbortController`; o estado local do stream coexiste com o histórico persistido no TanStack Query. Markdown é renderizado com `react-markdown` + `remark-gfm` e `skipHtml`.
+- **Chat global:** `/chat` fica fora do `AppShell`, chama `POST /chat/route` a cada mensagem e mantém a thread e o mapa `agentId → conversationId` apenas em memória. O AI SDK não é usado no cliente; a execução continua no SSE por agente. A troca de agente abre uma nova conversa e o botão **+** apenas limpa a thread local.
 - Testes: `*.test.ts(x)` ao lado do código (Vitest + Testing Library); e2e em `apps/web/e2e` (Playwright, modo mock).
 - O mock (MSW) vive em `src/mocks` e deve permanecer fiel aos contratos das specs `agents-crud.md` e `003-agent-chat.md`.
 
@@ -143,10 +146,11 @@ ollama pull llama3.2     # modelo padrão do fallback
 
 - Arquivos `.env*` são ignorados pelo Git (`.gitignore`).
 - A task `build` do Turborepo inclui `.env*` como input.
-- O `api` usa `PORT` (opcional), `DATABASE_URL` (PostgreSQL; obrigatória para o Prisma CLI e para o boot da API), `DATABASE_URL_E2E` (testes e2e), `PRISMA_TRANSACTION_MAX_WAIT_MS` e `PRISMA_TRANSACTION_TIMEOUT_MS` (opcionais, padrão `5000`), `OLLAMA_BASE_URL`, `OLLAMA_MODEL` e `OLLAMA_REQUEST_TIMEOUT_MS`. Veja `apps/api/.env.example`.
+- O `api` usa `PORT` (opcional), `DATABASE_URL` (PostgreSQL; obrigatória para o Prisma CLI e para o boot da API), `DATABASE_URL_E2E` (testes e2e), `PRISMA_TRANSACTION_MAX_WAIT_MS` e `PRISMA_TRANSACTION_TIMEOUT_MS` (opcionais, padrão `5000`), `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_REQUEST_TIMEOUT_MS`, `CHAT_ROUTE_MODEL` (opcional; padrão `OLLAMA_MODEL`) e `CHAT_ROUTE_TIMEOUT_MS` (opcional; padrão `10000`), `CORS_ORIGINS` (opcional; lista separada por vírgula), `AGENT_TELEMETRY_RETENTION_DAYS` (opcional; padrão `7`, dias de retenção de eventos em `agent_telemetry_events`) e `AUTH_COOKIE_NAME`/`JWT_SECRET` conforme autenticação. Veja `apps/api/.env.example`.
 - Observabilidade (NestJS Observe) usaria `OBSERVE_APP_KEY`/`OBSERVE_APP_SECRET`, mas **não está configurada**.
+- **WebSocket (telemetria 3D):** endpoint `ws(s)://<host>/ws/telemetry` (gateway NestJS com adapter `ws`). Autenticação via cookie `auth_token` (JWT); em token ausente/inválido o servidor fecha com código **4401**. O `apps/web` em modo `real` conecta usando o mesmo host/origem do `VITE_API_URL` (ou `window.location` se relativo). CORS é controlado por `CORS_ORIGINS` e `credentials: true` no HTTP; o handshake WS usa cookies do navegador.
 - O `web` usa `VITE_API_MODE` (`mock` em dev, `real` em produção) e `VITE_API_URL` (default `/api`). Veja `apps/web/.env.example`.
-  - `mock`: MSW intercepta no browser, sem backend.
+  - `mock`: MSW intercepta no browser, sem backend (inclui simulador de telemetria para a Visualização 3D).
   - `real`: chamadas HTTP reais via proxy de dev (`/api` → `http://localhost:8080`). Requer `apps/api` e PostgreSQL rodando; o chat também requer Ollama.
 
 ## 6. Adicionar um novo app
@@ -195,14 +199,46 @@ O `apps/api` expõe um servidor MCP (Model Context Protocol) via **HTTP** (Strea
 - **Autenticação (obrigatória):** duas formas (precedência):
   1. **Bearer API key (conta):** header `Authorization: Bearer <api_key>`. A chave é criada em `POST /api-keys` (autenticado por JWT/cookie) e validada no banco (hash SHA-256, não revogada, não expirada). Se `Authorization: Bearer ...` for enviado e a chave for inválida/revogada/expirada, a API retorna **401** (sem fallback para o método env).
   2. **Chave de ambiente (legado):** header `x-api-key` com `MCP_SERVER_API_KEY`. Usado **apenas** quando não há Bearer válido no fluxo acima. Sem credencial válida aplicável, retorna 401.
-- **Variáveis de ambiente:** `MCP_SERVER_API_KEY` (em `apps/api/.env`). Exemplo em `apps/api/.env.example`.
-- **API Keys (conta):** `GET /api-keys`, `POST /api-keys` (retorna `secret` uma única vez), `DELETE /api-keys/:id` (revoga). TTL **15 minutos**; limite de **10** chaves utilizáveis por usuário (`revokedAt IS NULL` e `expiresAt > now`). UI em `apps/web` (menu “API Keys”).
+- **Variáveis de ambiente:** `MCP_SERVER_API_KEY` e `API_KEY_TTL_MINUTES` (em `apps/api/.env`). Exemplo em `apps/api/.env.example`.
+- **API Keys (conta):** `GET /api-keys`, `POST /api-keys` (retorna `secret` uma única vez), `DELETE /api-keys/:id` (revoga). TTL padrão de **15 minutos**, configurável via `API_KEY_TTL_MINUTES` (minutos; ex.: `43200` = 30 dias para uso local com OpenCode). Limite de **10** chaves utilizáveis por usuário (`revokedAt IS NULL` e `expiresAt > now`). UI em `apps/web` (menu “API Keys”).
 - **Tools expostas (MVP):**
   - `agents_list` — lista agentes (`q`, `status`, `triggerType`, `page`, `pageSize`), retorno alinhado a `GET /agents` (`data` + `meta`).
   - `agents_create` — cria agente (campos equivalentes a `POST /agents`, com `config` opcional inicial).
   - `agents_update` — atualiza agente (`id` + campos permitidos: `name`, `description`, `instructions`, `status`), equivalente a `PATCH /agents/:id`.
 - **Exemplo (cliente MCP):** `Authorization: Bearer <api_key>` apontando para `http://localhost:8080/mcp` (ou `x-api-key` apenas em cenários legados sem Bearer).
 - **Observação:** transporte Streamable HTTP (stateless).
+
+### OpenCode como cliente MCP
+
+O repositório já inclui um `opencode.json` na raiz configurando o servidor `agents-api`:
+
+```jsonc
+{
+  "mcp": {
+    "servers": {
+      "agents-api": {
+        "type": "remote",
+        "url": "http://localhost:8080/mcp",
+        "oauth": false,
+        "headers": { "Authorization": "Bearer {env:MCP_API_KEY}" },
+        "protocol": "legacy",
+      },
+    },
+  },
+}
+```
+
+Passos:
+
+1. Crie uma API key (`POST /api-keys` autenticado, ou menu **API Keys** no web; o segredo aparece uma única vez).
+2. Exporte `MCP_API_KEY` com o segredo **antes** de iniciar/reiniciar o OpenCode (a substituição `{env:MCP_API_KEY}` é resolvida pelo processo do OpenCode; um serviço já em execução não enxerga a variável nova):
+   - PowerShell: `$env:MCP_API_KEY = "ak_..."` e reinicie o serviço (`opencode service restart`), ou defina a variável no perfil do usuário.
+3. Verifique a conexão: `opencode mcp list` deve mostrar `agents-api connected`.
+4. As tools ficam disponíveis como `agents-api_agents_list`, `agents-api_agents_create` e `agents-api_agents_update` (ou `tools["agents-api"].*` no Code Mode).
+
+> Com `API_KEY_TTL_MINUTES=15` (padrão), a key expira em 15 minutos e o cliente passa a receber 401. Para uso contínuo, configure um TTL maior no `.env` do `api` e reinicie a API.
+
+> Se o serviço do OpenCode já estiver em execução sem `MCP_API_KEY` (e reiniciá-lo não for desejável), use um override local **ignorado pelo Git** em `.opencode/opencode.json` com o header literal (`"Authorization": "Bearer ak_..."`). Ele tem precedência sobre o `opencode.json` da raiz e é recarregado sem reiniciar o serviço. Não versione esse arquivo.
 
 ## 7. Turborepo
 

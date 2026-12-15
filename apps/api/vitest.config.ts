@@ -8,5 +8,9 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.spec.ts'],
+    // O boot do Nest e a transpilação de alguns schemas podem passar de 5s
+    // quando a suíte roda em paralelo com outros processos locais.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
 });
